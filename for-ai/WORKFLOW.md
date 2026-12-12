@@ -17,9 +17,15 @@
 
 Use Git history and registered worktrees for versioning when available. Small
 guidance updates can stay in the current folder. Stage explicit paths and make
-coherent verified commits under the repository's workflow. The user has given
-standing authorization to push each completed Lamplight commit to `origin/main`
-and publish it to GitHub Pages. After each commit, push, wait for the Pages run
-for that SHA, and check the live application. Include the verified public URL
-in the completion message. Preserve work and report the exact blocker if
-publication fails.
+coherent verified commits under the repository's workflow.
+
+The user requires publication after every completed Lamplight update,
+including guidance-only updates, and has given standing authorization.
+
+1. Push each completed commit to `origin/main`.
+2. Wait for the GitHub Pages deployment for that commit to succeed and verify
+   the [live Lamplight app](https://georgefejer91.github.io/shelly-bulb-pwa/).
+3. Always include the verified live GitHub Pages URL in the completion message.
+
+If publication is blocked, preserve the work and report the exact blocker and
+the latest verified live URL.
