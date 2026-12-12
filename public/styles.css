@@ -220,6 +220,28 @@ dialog::backdrop { background: #251b13a3; }
 
 #h10-status, .h10-range { color: var(--muted); font-size: .85rem; }
 #h10-reading { color: var(--accent-strong); font-size: .85rem; font-variant-numeric: tabular-nums; }
+.h10-toggle {
+  position: relative; isolation: isolate;
+  min-width: min(9.5rem, 100%); min-height: 3.125rem; padding-inline: 1.5rem;
+  border-radius: 1rem; background: transparent; color: #fffaf3;
+}
+.h10-toggle::before, .h10-toggle::after { content: ""; position: absolute; z-index: -1; }
+.h10-toggle::before {
+  inset: 27% 0; border: 1px solid #594d44; border-radius: 4px; background: #726459;
+}
+.h10-toggle::after {
+  inset: 0 .45rem; border: 1px solid #29221c; border-radius: 29% 29% 26% 26% / 50% 50% 43% 43%;
+  background: #3a3028; box-shadow: inset 0 0 0 2px #ffffff15;
+}
+.h10-toggle:hover:not(:disabled)::after, .h10-toggle:active:not(:disabled)::after { background: #563a2a; }
+.h10-toggle:disabled { opacity: 1; }
+.h10-toggle:disabled::before { background: #9b8d80; border-color: #7d7065; }
+.h10-toggle:disabled::after { background: #75695f; border-color: #62574e; }
+@media (forced-colors: active) {
+  .h10-toggle { color: ButtonText; }
+  .h10-toggle:disabled { color: GrayText; }
+  .h10-toggle::after { border-color: currentColor; }
+}
 .h10-range { max-width: 100%; }
 .h10-range summary { cursor: pointer; min-height: 44px; align-content: center; overflow-wrap: anywhere; }
 .range-fields { display: flex; flex-wrap: wrap; gap: 12px; }
