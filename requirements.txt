@@ -1,0 +1,4 @@
+# Optional for Polar H10 brightness streaming.
+websockets==15.0.1
+# Local mDNS lamp discovery.
+zeroconf==0.148.0

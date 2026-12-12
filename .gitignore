@@ -1,0 +1,8 @@
+__pycache__/
+*.pyc
+*.pem
+.venv/
+.codex-attachments/
+*.key
+.env
+.env.*

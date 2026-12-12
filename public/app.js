@@ -1,0 +1,413 @@
+import { H10Control } from "./biofeedback.js";
+import { setupProfiles } from "./profiles.js";
+
+const byId = (id) => document.getElementById(id);
+const preview = byId("preview");
+const power = byId("power");
+const brightness = byId("brightness");
+const temperature = byId("temperature");
+const color = byId("color");
+const appearance = byId("appearance");
+const presets = byId("presets");
+const refresh = byId("refresh");
+const connection = byId("connection");
+const install = byId("install");
+const connectionDialog = byId("connection-dialog");
+const installDialog = byId("install-dialog");
+const presetButtons = [...presets.querySelectorAll("button")];
+const formatter = new Intl.NumberFormat("en-US");
+const colorPresets = [
+  { label: "Amber", color: "#ffad51" },
+  { label: "Rose", color: "#f77793" },
+  { label: "Blue", color: "#7998ff" },
+];
+
+let snapshot = null;
+let queued = {};
+let sending = {};
+let request = null;
+let connected = false;
+let connecting = false;
+let updateTimer;
+let installPrompt;
+
+const pages = location.hostname.endsWith(".github.io");
+const port = Number(new URLSearchParams(location.search).get("relayPort") || 8765);
+const relay = pages ? `http://127.0.0.1:${Number.isInteger(port) && port > 0 && port <= 65535 ? port : 8765}` : location.origin;
+if (pages) {
+  connection.hidden = true;
+  const localLink = byId("local-app");
+  localLink.href = relay;
+  localLink.hidden = false;
+}
+const h10 = new H10Control({
+  relay, render, refresh: () => { void sync(); },
+  onState: (patch) => {
+    snapshot = { ...snapshot, ...patch };
+    render();
+  },
+});
+const updateProfiles = setupProfiles(profileCommand);
+byId("sine-control").hidden = false;
+
+async function profileCommand(body) {
+  if (connecting || h10.session || Object.keys(queued).length) {
+    throw new Error("Finish the current control action, then try again.");
+  }
+  connecting = true;
+  render();
+  try {
+    if (request) await request.catch(() => {});
+    const sine = await api("/api/profile", body);
+    snapshot = { ...snapshot, sine };
+  } finally {
+    connecting = false;
+    render();
+    void sync();
+  }
+}
+
+function setText(node, value) {
+  if (node.textContent !== value) node.textContent = value;
+}
+
+function showError(node, message = "") {
+  setText(node, message);
+  node.hidden = !message;
+}
+
+function temperatureColor(value) {
+  const anchors = [[2700, [255, 171, 90]], [4400, [255, 223, 180]], [6500, [213, 230, 255]]];
+  const [low, high] = value <= anchors[1][0] ? anchors.slice(0, 2) : anchors.slice(1);
+  const fraction = Math.max(0, Math.min(1, (value - low[0]) / (high[0] - low[0])));
+  return "rgb(" + low[1].map((channel, index) => Math.round(channel + (high[1][index] - channel) * fraction)).join(", ") + ")";
+}
+
+function getPresets(state) {
+  if (state.mode === "color") return colorPresets;
+  const [low, high] = state.temperatureRange;
+  return [
+    { label: "Warm", temperature: low },
+    { label: "Neutral", temperature: Math.round((low + high) / 2) },
+    { label: "Cool", temperature: high },
+  ];
+}
+
+function temperatureLabel(value) {
+  return `${formatter.format(value)} K`;
+}
+
+function render() {
+  const state = snapshot && { ...snapshot, ...sending, ...queued };
+  const enabled = connected && !connecting;
+  power.disabled = brightness.disabled = !enabled;
+  brightness.disabled ||= Boolean(h10.session);
+  const waveActive = snapshot?.sine?.state === "running";
+  h10.update(enabled && !waveActive, snapshot?.streamSupport, Boolean(request) || Object.keys(queued).length > 0);
+  updateProfiles(snapshot?.sine, enabled && Boolean(snapshot?.sine) && !h10.session &&
+    !Object.keys(queued).length, connecting, snapshot?.demo);
+  byId("mode-white").disabled = byId("mode-color").disabled = !enabled;
+  temperature.disabled = color.disabled = !enabled;
+
+  if (!state) {
+    setText(byId("device-detail"), "Waiting for a connection");
+    setText(byId("power-detail"), "Bulb unavailable");
+    setText(byId("preview-status"), "Unavailable");
+    setText(byId("network-status"), "Local server or bulb unavailable");
+    return;
+  }
+
+  setText(byId("device-name"), state.name);
+  setText(byId("device-detail"), state.demo ? "Simulated Shelly bulb" : state.address);
+  setText(byId("connection-label"), state.demo ? "Connect bulb" : "Connection");
+  setText(byId("network-status"), connected
+    ? (state.demo ? "Demo mode" : "Connected on local network")
+    : "Connection lost");
+  setText(byId("preview-status"), connected ? (state.on ? "On" : "Off") : "Last known state");
+  setText(byId("power-detail"), state.on ? "Light is on" : "Light is off");
+  power.setAttribute("aria-checked", String(state.on));
+
+  brightness.value = state.brightness;
+  brightness.style.setProperty("--progress", `${state.brightness}%`);
+  brightness.setAttribute("aria-valuetext", `${state.brightness}%`);
+  setText(byId("brightness-value"), `${state.brightness}%`);
+
+  const whiteSupported = Boolean(state.temperatureRange);
+  const colorSupported = state.color !== null;
+  const showWhite = whiteSupported && state.mode === "white";
+  const showColor = colorSupported && state.mode === "color";
+  appearance.hidden = !(showWhite || showColor);
+  byId("mode").hidden = !(whiteSupported && colorSupported);
+  byId("white-panel").hidden = !showWhite;
+  byId("color-panel").hidden = !showColor;
+  byId("mode-white").setAttribute("aria-pressed", String(showWhite));
+  byId("mode-color").setAttribute("aria-pressed", String(showColor));
+
+  let tint = "#ffca94";
+  let previewValue = "";
+  if (showWhite) {
+    [temperature.min, temperature.max] = state.temperatureRange;
+    temperature.value = state.temperature;
+    previewValue = temperatureLabel(state.temperature);
+    temperature.setAttribute("aria-valuetext", previewValue);
+    setText(byId("temperature-value"), previewValue);
+    tint = temperatureColor(state.temperature);
+  }
+  if (showColor) {
+    color.value = state.color;
+    tint = state.color;
+    previewValue = state.color.toUpperCase();
+    setText(byId("color-value"), previewValue);
+  }
+
+  preview.dataset.lit = String(state.on && state.brightness > 0);
+  preview.style.setProperty("--bulb-color", tint);
+  preview.style.setProperty("--brightness", state.brightness / 100);
+  setText(byId("preview-value"), previewValue);
+
+  presets.hidden = appearance.hidden;
+  if (!presets.hidden) {
+    getPresets(state).forEach((preset, index) => {
+      const button = presetButtons[index];
+      const selected = showColor ? preset.color === state.color : preset.temperature === state.temperature;
+      button.disabled = !enabled;
+      button.setAttribute("aria-pressed", String(selected));
+      button.children[0].style.backgroundColor = preset.color || temperatureColor(preset.temperature);
+      setText(button.children[1], preset.label);
+    });
+  }
+}
+
+async function api(path, body) {
+  const options = { cache: "no-store", signal: AbortSignal.timeout(20000) };
+  if (body) {
+    options.method = "POST";
+    options.headers = { "Content-Type": "application/json" };
+    options.body = JSON.stringify(body);
+  }
+  let response;
+  try {
+    response = await fetch(new URL(path, relay), options);
+  } catch {
+    throw new Error("The Lamplight server is unreachable. Check that it is running and try again.");
+  }
+  const data = await response.json().catch(() => null);
+  if (!response.ok || !data) throw new Error(data?.error || "The Lamplight server could not complete this request.");
+  return data;
+}
+
+async function sync(patch = null) {
+  if (request || connecting || h10.session) return;
+  refresh.setAttribute("aria-busy", "true");
+  request = api("/api/bulb", patch);
+  render();
+  try {
+    snapshot = await request;
+    connected = true;
+    showError(byId("app-error"));
+  } catch (error) {
+    connected = false;
+    queued = {};
+    showError(byId("app-error"), error.message);
+  } finally {
+    request = null;
+    sending = {};
+    refresh.removeAttribute("aria-busy");
+    render();
+    if (connected && Object.keys(queued).length) flush();
+  }
+}
+
+function flush() {
+  if (request || connecting || !connected || !Object.keys(queued).length) return;
+  sending = queued;
+  queued = {};
+  void sync(sending);
+}
+
+function change(patch, delay = 0) {
+  if (!connected || connecting) return;
+  h10.stop();
+  if (patch.mode === "white") delete queued.color;
+  if (patch.mode === "color") delete queued.temperature;
+  Object.assign(queued, patch);
+  render();
+  clearTimeout(updateTimer);
+  if (delay) updateTimer = setTimeout(flush, delay);
+  else flush();
+}
+
+connection.addEventListener("click", () => {
+  byId("address").value = snapshot?.address || "";
+  byId("password").value = "";
+  byId("use-demo").hidden = snapshot?.demo === true;
+  showError(byId("connection-error"));
+  connectionDialog.showModal();
+  void discover();
+});
+
+let discoveryRequest = 0;
+const discovered = byId("discovered");
+async function discover() {
+  const generation = ++discoveryRequest;
+  const again = byId("find-lamps");
+  again.disabled = true;
+  discovered.replaceChildren();
+  setText(byId("discovery-status"), "Looking for Shelly lamps…");
+  try {
+    const { bulbs } = await api("/api/discovery", {});
+    if (generation !== discoveryRequest) return;
+    const address = byId("address");
+    if (bulbs.length === 1 && !address.value) address.value = bulbs[0].address;
+    for (const bulb of bulbs) {
+      const button = document.createElement("button");
+      button.type = "button";
+      button.value = bulb.address;
+      const name = document.createElement("span");
+      name.textContent = bulb.name;
+      const ip = document.createElement("small");
+      ip.textContent = bulb.address;
+      button.append(name, ip);
+      button.setAttribute("aria-pressed", String(address.value === bulb.address));
+      button.addEventListener("click", () => {
+        if (address.value !== bulb.address) byId("password").value = "";
+        address.value = bulb.address;
+        markSelectedLamp();
+      });
+      discovered.append(button);
+    }
+    setText(byId("discovery-status"), bulbs.length
+      ? `${bulbs.length} ${bulbs.length === 1 ? "lamp" : "lamps"} found.`
+      : "No lamps found. You can enter the bulb’s IP address below.");
+  } catch (e) {
+    if (generation !== discoveryRequest) return;
+    setText(byId("discovery-status"), e.message);
+  } finally {
+    if (generation === discoveryRequest) again.disabled = false;
+  }
+}
+byId("find-lamps").addEventListener("click", () => { void discover(); });
+function markSelectedLamp() {
+  for (const button of discovered.children) {
+    button.setAttribute("aria-pressed", String(button.value === byId("address").value));
+  }
+}
+byId("address").addEventListener("input", markSelectedLamp);
+
+async function connectTo(body) {
+  if (connecting) return;
+  h10.stop();
+  showError(byId("connection-error"));
+  connecting = true;
+  setText(byId("connection-progress"), body.demo ? "Switching to demo…" : "Connecting to bulb…");
+  byId("connect").disabled = byId("use-demo").disabled = byId("cancel-connect").disabled = true;
+  render();
+  try {
+    if (request) await request.catch(() => {});
+    snapshot = await api("/api/connection", body);
+    queued = {};
+    connected = true;
+    showError(byId("app-error"));
+    connectionDialog.close();
+  } catch (error) {
+    showError(byId("connection-error"), error.message);
+  } finally {
+    connecting = false;
+    setText(byId("connection-progress"), "");
+    byId("connect").disabled = byId("use-demo").disabled = byId("cancel-connect").disabled = false;
+    render();
+    flush();
+  }
+}
+
+byId("connection-form").addEventListener("submit", (event) => {
+  event.preventDefault();
+  void connectTo(Object.fromEntries(new FormData(event.currentTarget)));
+});
+byId("use-demo").addEventListener("click", () => { void connectTo({ demo: true }); });
+connectionDialog.addEventListener("cancel", (event) => {
+  if (connecting) event.preventDefault();
+});
+document.querySelectorAll("[data-close]").forEach((button) => {
+  button.addEventListener("click", () => {
+    const dialog = button.closest("dialog");
+    dialog.close();
+  });
+});
+connectionDialog.addEventListener("close", () => { byId("password").value = ""; });
+
+power.addEventListener("click", () => {
+  const current = queued.on ?? sending.on ?? snapshot.on;
+  change({ on: !current });
+});
+brightness.addEventListener("input", () => change({ brightness: Number(brightness.value) }, 140));
+temperature.addEventListener("input", () => change({ mode: "white", temperature: Number(temperature.value) }, 140));
+byId("mode-white").addEventListener("click", () => change({ mode: "white" }));
+byId("mode-color").addEventListener("click", () => change({ mode: "color" }));
+color.addEventListener("change", () => change({ mode: "color", color: color.value }));
+presetButtons.forEach((button, index) => {
+  button.addEventListener("click", () => {
+    const state = { ...snapshot, ...sending, ...queued };
+    const { color: presetColor, temperature: presetTemperature } = getPresets(state)[index];
+    change(state.mode === "color"
+      ? { mode: "color", color: presetColor }
+      : { mode: "white", temperature: presetTemperature });
+  });
+});
+
+refresh.addEventListener("click", () => {
+  h10.stop();
+  if (Object.keys(queued).length) flush();
+  else void sync();
+});
+window.addEventListener("online", () => { void sync(); });
+document.addEventListener("visibilitychange", () => {
+  if (!document.hidden && !Object.keys(queued).length) void sync();
+});
+function pollBulb() {
+  const playing = connected && snapshot?.sine?.state === "running";
+  if (!document.hidden && !connectionDialog.open && !Object.keys(queued).length) void sync();
+  setTimeout(pollBulb, playing ? 1000 : 6500);
+}
+setTimeout(pollBulb, 1000);
+
+function updateInstallVisibility() {
+  install.hidden = matchMedia("(display-mode: standalone)").matches || navigator.standalone === true;
+}
+
+window.addEventListener("beforeinstallprompt", (event) => {
+  event.preventDefault();
+  installPrompt = event;
+});
+window.addEventListener("appinstalled", () => {
+  installPrompt = null;
+  install.hidden = true;
+});
+matchMedia("(display-mode: standalone)").addEventListener("change", updateInstallVisibility);
+
+install.addEventListener("click", async () => {
+  if (installPrompt) {
+    const prompt = installPrompt;
+    installPrompt = null;
+    try {
+      await prompt.prompt();
+      return;
+    } catch { /* Show the browser menu instructions below. */ }
+  }
+
+  const ios = /iPhone|iPad|iPod/.test(navigator.userAgent)
+    || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+  const copy = !window.isSecureContext
+    ? "Open Lamplight at a trusted HTTPS address to install it on this device."
+    : ios
+      ? "Open the Share menu, choose Add to Home Screen, then tap Add."
+      : "Open your browser’s menu and look for Install app or Add to Home screen.";
+  setText(byId("install-copy"), copy);
+  installDialog.showModal();
+});
+
+if ("serviceWorker" in navigator && window.isSecureContext) {
+  navigator.serviceWorker.register("./sw.js").catch((error) => console.warn("Offline app setup failed.", error));
+}
+updateInstallVisibility();
+void sync();

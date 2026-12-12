@@ -1,0 +1,79 @@
+# Lamplight
+
+[Open Lamplight on GitHub Pages](https://georgefejer91.github.io/shelly-bulb-pwa/)
+
+Lamplight is an installable web app for one Shelly bulb on your local network. It controls power and brightness, and shows white temperature and RGB controls when the bulb supports them. It also has a demo bulb for trying the controls.
+
+## Run on your computer
+
+Requires Python 3.10+ and curl 7.82+ for real bulb control. Install the local discovery and Polar H10 dependencies once, then start the server:
+
+```sh
+python3 -m venv .venv
+.venv/bin/python -m pip install -r requirements.txt
+.venv/bin/python server.py
+```
+
+1. Leave the server running on a computer on the bulb’s network.
+2. Open [Lamplight on this computer](http://127.0.0.1:8765). The app starts with a demo bulb.
+3. Choose **Connect bulb** (or **Connection**). Lamplight automatically looks for supported Shelly bulbs advertised on the server’s local network. Choose a lamp and tap **Connect**. If discovery is unavailable or your network filters multicast, enter its local IPv4 address instead. For a protected lamp, enter its device credentials under **Device login**.
+4. Choose **Install app** or use the browser’s install menu.
+
+Leave the server running while you use the app. It relays commands directly to the bulb over your local network. The app can open from its cache when the server is offline and control resumes when both the server and bulb are reachable.
+
+The connection you choose in the browser lasts while the server is running. To start the server with the real bulb selected, use:
+
+```sh
+.venv/bin/python server.py --bulb-ip 192.168.1.42
+```
+
+Replace the example with your bulb’s address. Add `--ask-password` for a hidden password prompt and `--username` if you use a custom Gen1 username. Bulb credentials are kept in server memory.
+
+## Sine brightness profiles
+
+In **Sine profile → Edit profile**, choose a name, minimum and maximum brightness, seconds per cycle, and number of cycles. The preview shows one cycle. The default rises from 4% to 64% and back over ten seconds, three times.
+
+**Save profile** keeps the settings in this browser on this device. Choose a saved name to reuse it, or save with the same name to update it. **Run on lamp** starts playback on the local server, so you can lock the phone or leave the app. **Run on demo** previews playback with the simulated bulb. Finishing or tapping **Stop profile** restores the starting brightness and power. Manual changes and switching bulbs also end playback. Keep the lamp powered and the server running throughout.
+
+## Polar H10 brightness
+
+Open Lamplight in Chrome on localhost or a trusted HTTPS origin. On Linux, if **Connect H10** is disabled, launch a separate Chrome instance with `google-chrome --user-data-dir=/tmp/lamplight-chrome --enable-features=WebBluetooth http://127.0.0.1:8765`. Adjust the port to match the running relay. Select the demo bulb or a Gen2+ light and turn its power on. Wear the H10, choose **Connect H10**, and select it in Chrome’s Bluetooth chooser. **Calibrating** lasts for the first 18 valid beat intervals. The 19th yields the first brightness target. Reconnecting starts a fresh calibration.
+
+The default target is `round(excitement_score × 100)`. A score of 0.62 requests **62%**. Under **Brightness limits**, you can clip the result at a floor or ceiling. With limits of 20–80%, 0.62 still requests 62%. Lamplight uses the same rolling ten-interval RMSSD and session statistics as the plane. Chrome subscribes to the standard heart-rate measurement and processes every RR interval in each notification. HR, RR, and the score stay in the tab. [ECGaming scorer](https://github.com/GeorgeFejer91/ECGaming/blob/4412a9edaeb39c93bd6822e0cf20cc517b83f288/src/vendor/affect-tracker/polar-stream.js#L363-L434)
+
+H10 notifications normally arrive about once per second. Each notification can immediately submit a changed target. While one command awaits acknowledgment, the browser keeps only the newest waiting target. The relay uses a persistent Shelly RPC WebSocket for acknowledgments and status notifications. A real bulb performs the fade. Defaults are 280 ms up and 650 ms down, adjustable with server options such as `--rise-ms 200 --fall-ms 800`. The demo records the target immediately. [Plane mapping](https://github.com/GeorgeFejer91/ECGaming/blob/4412a9edaeb39c93bd6822e0cf20cc517b83f288/src/signals/mappings.ts#L69-L79) · [Shelly transitions](https://shelly-api-docs.shelly.cloud/gen2/ComponentsAndServices/RGBCCT/#rgbcctset) · [Polar H10 streams](https://github.com/polarofficial/polar-ble-sdk/blob/master/documentation/products/PolarH10.md)
+
+**Stop H10**, a sensor disconnect, or five seconds without a valid RR interval returns control to the slider and leaves the last submitted brightness in place. Power and color controls also let you take over. Gen1 bulbs use the manual controls.
+
+### Using the GitHub Pages app
+
+Every push to `main` publishes `public/` to GitHub Pages. To redeploy the current revision, run **Publish Lamplight to Pages** in GitHub Actions. The Python relay runs on the same computer as Chrome. Start it with the Pages site's exact HTTPS origin, for example:
+
+```sh
+.venv/bin/python server.py --pages-origin https://georgefejer91.github.io
+```
+
+Select your bulb in the local Lamplight window, then open the Pages app and allow Chrome’s local-network and Bluetooth permissions when prompted. The Pages app connects to loopback port 8765. For a different relay port, append `?relayPort=8766` to the Pages URL and use `--port 8766` on the relay. The grant applies to the whole named Pages origin. Bulb selection and device login stay in the local window. [Chrome local network access](https://developer.chrome.com/blog/local-network-access) · [Chrome Web Bluetooth](https://developer.chrome.com/docs/capabilities/bluetooth)
+
+## Use from a phone
+
+Keep Lamplight running on a computer that can reach the bulb. Phone installation requires an HTTPS address that the phone trusts. If you already have HTTPS on your LAN, you can reverse proxy that origin to `http://127.0.0.1:8765`, preserve the incoming `Host`, forward WebSocket upgrades for `/api/brightness`, and start Lamplight with `--origin https://your-local-name`.
+
+You can also serve HTTPS directly. This example uses a certificate for the computer’s LAN IP. If using a local CA such as [mkcert](https://github.com/FiloSottile/mkcert#mobile-devices), install its **public root certificate** on your phone first. The certificate pair below belongs on the computer running the server.
+
+```sh
+.venv/bin/python server.py --bind 0.0.0.0 --port 8765 \
+  --origin https://192.168.1.20:8765 --cert lamplight.pem --key lamplight-key.pem
+```
+
+Replace the example IP with the host address on the certificate. Open that HTTPS address on the phone and select **Install app**. On iPhone, use **Share → Add to Home Screen**. Use a trusted network, since anyone who can reach the Lamplight server can control the connected bulb. [Browser installation requirements](https://developer.mozilla.org/en-US/docs/Web/Progressive_web_apps/Guides/Making_PWAs_installable)
+
+## Bulb compatibility
+
+| Bulb | Controls |
+| --- | --- |
+| Shelly Vintage | Power and brightness |
+| Shelly Duo and Duo Bulb Gen3 | Power, brightness and white temperature |
+| Shelly Bulb, Bulb Duo RGBW and Multicolor Bulb Gen3 | Power, brightness, white temperature and RGB color |
+
+Gen1 support uses the documented bulb model IDs and `/light/0`. Gen2+ support detects the bulb’s light component. [Shelly Gen1 API](https://shelly-api-docs.shelly.cloud/gen1/) · [Duo Bulb Gen3](https://shelly-api-docs.shelly.cloud/gen2/Devices/Gen3/ShellyDuoBulbG3/) · [Multicolor Bulb Gen3](https://shelly-api-docs.shelly.cloud/gen2/Devices/Gen3/ShellyRGBCCTBulbG3/)

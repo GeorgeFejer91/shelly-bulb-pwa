@@ -1,0 +1,179 @@
+import { decodePolarHeartRate, ExcitementScorer, targetBrightness } from "./excitement.js";
+
+const STALE_MS = 5000;
+const STALE_MESSAGE = "No fresh RR intervals. Manual brightness is available.";
+
+export class H10Control {
+  session = null;
+  message = "Manual brightness";
+
+  constructor({ relay, onState, render, refresh }) {
+    this.url = new URL("/api/brightness", relay);
+    this.url.protocol = this.url.protocol === "https:" ? "wss:" : "ws:";
+    this.onState = onState;
+    this.render = render;
+    this.refresh = refresh;
+    this.button = document.getElementById("h10-toggle");
+    this.status = document.getElementById("h10-status");
+    this.reading = document.getElementById("h10-reading");
+    this.floor = document.getElementById("h10-floor");
+    this.ceiling = document.getElementById("h10-ceiling");
+    for (const input of [this.floor, this.ceiling]) {
+      input.addEventListener("input", () => this.render());
+    }
+    this.button.addEventListener("click", () => {
+      if (this.session) this.stop("Manual brightness", true);
+      else void this.start();
+    });
+    window.addEventListener("pagehide", () => this.stop());
+    document.addEventListener("visibilitychange", () => {
+      if (!document.hidden && this.session) this.isFresh(this.session);
+    });
+  }
+
+  update(enabled, support, busy) {
+    const active = Boolean(this.session);
+    let hint = this.message;
+    const valid = this.floor.validity.valid && this.ceiling.validity.valid
+      && this.floor.valueAsNumber <= this.ceiling.valueAsNumber;
+    if (!active) {
+      if (!navigator.bluetooth || !window.isSecureContext) {
+        hint = "Use Chrome with Web Bluetooth on HTTPS or localhost.";
+        if (window.isSecureContext && /Linux/.test(navigator.platform)) {
+          hint = "Enable Web Bluetooth in Chrome for Linux to connect.";
+        }
+      }
+      else if (support === "install") hint = "Install the local server’s H10 dependency to connect.";
+      else if (support === "gen1") hint = "H10 control requires a Gen2+ light or the demo bulb.";
+      else if (!valid) hint = "Choose 0–100%, with the floor at or below the ceiling.";
+    }
+    this.button.disabled = !active && (!enabled || busy || support !== "ready"
+      || !valid || !navigator.bluetooth || !window.isSecureContext);
+    const label = active ? "Stop H10" : "Connect H10";
+    if (this.button.textContent !== label) this.button.textContent = label;
+    if (this.status.textContent !== hint) this.status.textContent = hint;
+    this.reading.hidden = this.session?.score === undefined;
+    if (!this.reading.hidden) {
+      const { score, latest } = this.session;
+      this.reading.textContent = `Excitement ${score.toFixed(2)} → ${latest}% target`;
+    }
+    this.floor.disabled = this.ceiling.disabled = active;
+  }
+
+  stop(message = "Manual brightness", refresh = false) {
+    const s = this.session;
+    if (!s) return;
+    this.session = null;
+    clearTimeout(s.staleTimer);
+    clearTimeout(s.relayTimer);
+    s.events.abort();
+    s.socket?.close();
+    if (s.device?.gatt.connected) s.device.gatt.disconnect();
+    this.message = message;
+    this.render();
+    if (refresh) this.refresh();
+  }
+
+  isFresh(s) {
+    if (s !== this.session) return false;
+    if (s.deadline && performance.now() >= s.deadline) {
+      this.stop(STALE_MESSAGE, true);
+      return false;
+    }
+    return true;
+  }
+
+  armStale(s) {
+    s.deadline = performance.now() + STALE_MS;
+    clearTimeout(s.staleTimer);
+    s.staleTimer = setTimeout(() => {
+      if (s === this.session) this.stop(STALE_MESSAGE, true);
+    }, STALE_MS);
+  }
+
+  sendLatest(s) {
+    if (!this.isFresh(s) || !s.ready || s.inFlight !== null || s.latest === undefined
+        || s.latest === s.acknowledged) return;
+    s.inFlight = s.latest;
+    s.socket.send(JSON.stringify({ brightness: s.inFlight }));
+    s.relayTimer = setTimeout(() => {
+      if (s === this.session) this.stop("Bulb acknowledgment timed out. Manual brightness is available.", true);
+    }, 6000);
+  }
+
+  openRelay(s) {
+    const socket = s.socket = new WebSocket(this.url);
+    const options = { signal: s.events.signal };
+    s.relayTimer = setTimeout(() => {
+      if (s === this.session) this.stop("Local brightness relay timed out.", true);
+    }, 12000);
+    socket.addEventListener("message", (event) => {
+      if (!this.isFresh(s)) return;
+      const frame = JSON.parse(event.data);
+      if (frame.type === "state") {
+        this.onState(frame.state);
+        return;
+      }
+      if (frame.type === "error") {
+        this.stop(frame.message, true);
+        return;
+      }
+      if (frame.type === "ready" || (frame.type === "ack" && frame.brightness === s.inFlight)) {
+        clearTimeout(s.relayTimer);
+        s.ready = true;
+        s.acknowledged = frame.brightness;
+        s.inFlight = null;
+        this.onState({ brightness: frame.brightness });
+        this.sendLatest(s);
+      }
+    }, options);
+    socket.addEventListener("close", (event) => this.stop(
+      event.reason || "Local brightness relay disconnected. Check Lamplight and reconnect.", true), options);
+    socket.addEventListener("error", () => this.stop("Could not reach the local brightness relay.", true), options);
+  }
+
+  async start() {
+    const s = this.session = { events: new AbortController(), scorer: new ExcitementScorer(), inFlight: null };
+    this.message = "Connecting to Polar H10…";
+    this.render();
+    try {
+      const device = await navigator.bluetooth.requestDevice({
+        filters: [{ namePrefix: "Polar H10", services: ["heart_rate"] }],
+      });
+      if (s !== this.session) return;
+      s.device = device;
+      const options = { signal: s.events.signal };
+      device.addEventListener("gattserverdisconnected", () => this.stop("H10 disconnected. Manual brightness is available.", true), options);
+      const gatt = await device.gatt.connect();
+      if (s !== this.session) {
+        if (this.session?.device !== device) gatt.disconnect();
+        return;
+      }
+      const service = await gatt.getPrimaryService("heart_rate");
+      const measurement = await service.getCharacteristic("heart_rate_measurement");
+      if (s !== this.session) return;
+      this.openRelay(s);
+      this.message = "Calibrating";
+      this.render();
+      this.armStale(s);
+      measurement.addEventListener("characteristicvaluechanged", ({ target }) => {
+        if (!this.isFresh(s)) return;
+        const { rrIntervalsMs } = decodePolarHeartRate(target.value);
+        if (!rrIntervalsMs.some((rr) => rr > 0)) return;
+        this.armStale(s);
+        const score = s.scorer.push(rrIntervalsMs);
+        if (score === undefined) return;
+        s.score = score;
+        s.latest = targetBrightness(score, this.floor.valueAsNumber, this.ceiling.valueAsNumber);
+        this.message = "H10 controls brightness";
+        this.render();
+        this.sendLatest(s);
+      }, options);
+      await measurement.startNotifications();
+    } catch (error) {
+      if (s === this.session) this.stop(error.name === "NotFoundError"
+        ? "No H10 selected or its heart-rate service is unavailable."
+        : "Could not start H10 control. Check Bluetooth and reconnect.", true);
+    }
+  }
+}

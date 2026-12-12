@@ -1,0 +1,98 @@
+"""Loopback tests of the browser and bulb WebSocket protocols."""
+import json
+import secrets
+import threading
+import unittest
+from unittest.mock import patch
+
+from websockets.exceptions import ConnectionClosed, InvalidStatus
+from websockets.sync.client import connect
+from websockets.sync.server import serve
+
+from brightness_stream import digest
+from server import Server
+from shelly import DemoBulb, ShellyBulb
+
+
+class StreamTest(unittest.TestCase):
+    def setUp(self):
+        self.bulb = ShellyBulb("192.168.1.42", password=secrets.token_urlsafe())
+        self.bulb.info = ("Fixture", "RGBCCT", (2700, 6500), True)
+        self.server = Server("127.0.0.1", 0, self.bulb, None, "https://example.github.io")
+        threading.Thread(target=self.server.serve_forever, daemon=True).start()
+        self.addCleanup(self.server.server_close)
+        self.addCleanup(self.server.shutdown)
+        self.url = f"ws://127.0.0.1:{self.server.server_port}/api/brightness"
+        self.origin = f"http://127.0.0.1:{self.server.server_port}"
+
+    def test_signed_commands_and_unsolicited_status(self):
+        calls = []
+
+        def fixture(ws):
+            for data in ws:
+                call = json.loads(data)
+                self.assertTrue(call["src"])
+                reply = {"id": call["id"]}
+                if "auth" not in call:
+                    challenge = {"realm": "fixture", "algorithm": "SHA-256", "nonce": "opaque"}
+                    reply["error"] = {"code": 401, "message": json.dumps(challenge)}
+                else:
+                    auth = call["auth"]
+                    ha1 = digest("admin:fixture:" + self.bulb.password)
+                    ha2 = digest("dummy_method:dummy_uri")
+                    nc = f"{len(calls) + 1:08x}"
+                    self.assertEqual(auth["nc"], nc)
+                    self.assertEqual(auth["response"], digest(f"{ha1}:opaque:{nc}:{auth['cnonce']}:auth:{ha2}"))
+                    calls.append((call["method"], call["params"]))
+                    if call["method"] == "RGBCCT.GetStatus":
+                        reply["result"] = {"output": True, "brightness": 55, "ct": 3200}
+                    else:
+                        reply["result"] = None
+                ws.send(json.dumps(reply))
+                if call["method"] == "RGBCCT.Set":
+                    ws.send(json.dumps({"method": "NotifyStatus", "params": {"rgbcct:0": {
+                        "brightness": call["params"]["brightness"], "ct": 3300}}}))
+
+        with serve(fixture, "127.0.0.1", 0) as mock:
+            threading.Thread(target=mock.serve_forever, daemon=True).start()
+            target = f"ws://127.0.0.1:{mock.socket.getsockname()[1]}/rpc"
+            with patch("brightness_stream.connect", lambda url, **kw: connect(target, **kw)):
+                with connect(self.url, origin=self.origin) as ws:
+                    self.assertEqual(json.loads(ws.recv(2))["type"], "state")
+                    self.assertEqual(json.loads(ws.recv(2)), {"type": "ready", "brightness": 55})
+                    for level in (62, 0):
+                        ws.send(json.dumps({"brightness": level}))
+                        frames = [json.loads(ws.recv(2)), json.loads(ws.recv(2))]
+                        by_type = {f["type"]: f for f in frames}
+                        self.assertEqual(by_type["ack"]["brightness"], level)
+                        self.assertEqual(by_type["state"]["state"]["temperature"], 3300)
+                    self.assertEqual(calls, [
+                        ("RGBCCT.GetStatus", {"id": 0}),
+                        ("RGBCCT.Set", {"id": 0, "brightness": 62, "transition_duration": 0.28}),
+                        ("RGBCCT.Set", {"id": 0, "brightness": 0, "transition_duration": 0.65}),
+                    ])
+
+    def test_demo_manual_takeover_and_origin(self):
+        self.server.bulb = DemoBulb()
+        with self.assertRaises(InvalidStatus):
+            connect(self.url, origin="https://elsewhere.github.io")
+        with connect(self.url, origin="https://example.github.io") as ws:
+            self.assertEqual(json.loads(ws.recv(2))["brightness"], 65)
+            ws.send('{"brightness":62}')
+            self.assertEqual(json.loads(ws.recv(2)), {"type": "ack", "brightness": 62})
+            self.server.handle_bulb("POST", "/api/bulb", {"brightness": 29})
+            with self.assertRaises(ConnectionClosed):
+                ws.recv(2)
+            self.assertEqual(self.server.bulb.read()["brightness"], 29)
+
+    def test_extra_data_is_rejected(self):
+        self.server.bulb = DemoBulb()
+        with connect(self.url, origin=self.origin) as ws:
+            ws.recv(2)
+            ws.send('{"brightness":62,"other":0}')
+            self.assertEqual(json.loads(ws.recv(2))["type"], "error")
+            self.assertEqual(self.server.bulb.read()["brightness"], 65)
+
+
+if __name__ == "__main__":
+    unittest.main()

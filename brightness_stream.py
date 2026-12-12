@@ -1,0 +1,190 @@
+"""One browser brightness stream, with one acknowledged Shelly write at a time."""
+
+import hashlib
+import json
+import secrets
+import threading
+from concurrent.futures import Future
+
+from websockets.datastructures import Headers
+from websockets.exceptions import ConnectionClosed, WebSocketException
+from websockets.http11 import Request
+from websockets.server import ServerProtocol
+from websockets.sync.client import connect
+from websockets.sync.server import ServerConnection
+
+from shelly import BulbError, DemoBulb, integer_between
+
+
+def accept(handler):
+    """Continue the validated HTTP upgrade on the existing HTTP(S) socket."""
+    protocol = ServerProtocol(max_size=256)
+    request = Request(handler.path, Headers(handler.headers.items()))
+    protocol.receive_data(request.serialize())
+    event, = protocol.events_received()
+    handler.connection.settimeout(None)
+    client = ServerConnection(handler.connection, protocol, max_queue=1, close_timeout=1)
+    client.process_event(event)
+    try:
+        client.handshake(timeout=3)
+    except Exception:
+        client.close_socket()
+        raise
+    client.start_keepalive()
+    return client
+
+
+def digest(value):
+    return hashlib.sha256(value.encode()).hexdigest()
+
+
+class ShellyStream:
+    def __init__(self, bulb, client):
+        self.bulb = bulb
+        self.client = client
+        self.component = bulb.info[1]
+        self.key = self.component.lower() + ":0"
+        self.src = "lamplight-" + secrets.token_hex(4)
+        self.sequence = 0
+        self.challenge = None
+        self.nonce_count = 0
+        self.pending = None
+        self.light = {}
+        self.socket = connect(f"ws://{bulb.address}/rpc", proxy=None, compression=None,
+                              open_timeout=3, close_timeout=1, max_size=131072)
+        self.reader = threading.Thread(target=self.receive, daemon=True)
+        self.reader.start()
+
+    def close(self):
+        self.socket.close()
+        self.reader.join(timeout=2)
+
+    def receive(self):
+        try:
+            for data in self.socket:
+                frame = json.loads(data)
+                if frame.get("method") in ("NotifyStatus", "NotifyFullStatus"):
+                    fields = frame.get("params", {}).get(self.key)
+                    if isinstance(fields, dict):
+                        if frame["method"] == "NotifyFullStatus":
+                            self.light.clear()
+                        elif "brightness" in fields and "transition" not in fields:
+                            self.light.pop("transition", None)
+                        self.light.update(fields)
+                        if "output" in self.light and "brightness" in self.light:
+                            self.publish_state()
+                elif self.pending and frame.get("id") == self.sequence:
+                    if self.pending_method.endswith(".GetStatus") and "error" not in frame:
+                        self.light = frame.get("result", frame.get("params"))
+                        self.publish_state()
+                    if not self.pending.done():
+                        self.pending.set_result(frame)
+        except (ConnectionClosed, ValueError, TypeError, AttributeError, BulbError, OSError):
+            pass
+        finally:
+            pending = self.pending
+            if pending and not pending.done():
+                pending.set_exception(BulbError("Lost the bulb connection."))
+            self.client.close(1011, "Bulb connection closed.")
+
+    def publish_state(self):
+        state = self.bulb.state_from(self.light)
+        self.client.send(json.dumps({"type": "state", "state": state}))
+
+    def auth(self):
+        realm = self.challenge["realm"]
+        nonce = self.challenge["nonce"]
+        self.nonce_count += 1
+        nc = f"{self.nonce_count:08x}"
+        cnonce = secrets.randbits(30)
+        ha1 = digest(f"{self.bulb.username}:{realm}:{self.bulb.password}")
+        ha2 = digest("dummy_method:dummy_uri")
+        return {"realm": realm, "username": self.bulb.username, "nonce": nonce, "nc": nc,
+                "cnonce": cnonce, "algorithm": "SHA-256",
+                "response": digest(f"{ha1}:{nonce}:{nc}:{cnonce}:auth:{ha2}")}
+
+    def call(self, operation, params):
+        method = f"{self.component}.{operation}"
+        for attempt in range(2):
+            self.sequence += 1
+            frame = {"src": self.src, "id": self.sequence, "method": method, "params": params}
+            if self.challenge:
+                frame["auth"] = self.auth()
+            result = Future()
+            self.pending_method = method
+            self.pending = result
+            self.socket.send(json.dumps(frame))
+            reply = result.result(timeout=4)
+            if "error" not in reply and ("result" in reply or "params" in reply):
+                return reply.get("result", reply.get("params"))
+            error = reply.get("error", {})
+            if not isinstance(error, dict) or error.get("code") != 401:
+                raise BulbError("The bulb rejected the brightness stream.")
+            if attempt or not self.bulb.password:
+                raise BulbError("Check the bulb login in the local Lamplight app.")
+            challenge = json.loads(error["message"])
+            if (not isinstance(challenge, dict) or challenge.get("algorithm") != "SHA-256"
+                    or not isinstance(challenge.get("realm"), str)
+                    or type(challenge.get("nonce")) not in (int, str)):
+                raise BulbError("The bulb returned an unsupported login challenge.")
+            self.challenge = challenge
+            self.nonce_count = 0
+
+
+def serve_stream(handler):
+    server = handler.server
+    try:
+        client = accept(handler)
+    except (OSError, ValueError, WebSocketException):
+        return
+    bulb_ws = None
+    try:
+        with server.lock:
+            if server.player.cancel:
+                raise BulbError("Stop the sine profile before starting H10 control.")
+            if server.stream is not None:
+                raise BulbError("Another brightness session is active.")
+            server.stream = client
+            bulb = server.bulb
+            if isinstance(bulb, DemoBulb):
+                previous = bulb.read()["brightness"]
+            else:
+                if bulb.info is None:
+                    bulb.identify()
+                if not bulb.info[1]:
+                    raise BulbError("H10 control requires a Gen2+ light or the demo bulb.")
+                bulb_ws = ShellyStream(bulb, client)
+                previous = bulb.state_from(bulb_ws.call("GetStatus", {"id": 0}))["brightness"]
+            client.send(json.dumps({"type": "ready", "brightness": previous}))
+        for data in client:
+            target = json.loads(data)
+            if (not isinstance(data, str) or not isinstance(target, dict) or target.keys() != {"brightness"}
+                    or not integer_between(target["brightness"], 0, 100)):
+                raise BulbError("Expected one integer brightness target from 0 to 100.")
+            value = target["brightness"]
+            with server.lock:
+                if server.stream is not client:
+                    break
+                if value != previous:
+                    if bulb_ws:
+                        fade = server.rise_seconds if value > previous else server.fall_seconds
+                        bulb_ws.call("Set", {"id": 0, "brightness": value, "transition_duration": fade})
+                    else:
+                        bulb.update(target)
+                    previous = value
+                client.send(json.dumps({"type": "ack", "brightness": value}))
+    except ConnectionClosed:
+        pass
+    except (BulbError, TimeoutError, OSError, WebSocketException, KeyError, TypeError, ValueError) as exc:
+        message = str(exc) if isinstance(exc, BulbError) else "Brightness stream failed. Check the bulb connection."
+        try:
+            client.send(json.dumps({"type": "error", "message": message}))
+        except ConnectionClosed:
+            pass
+    finally:
+        with server.lock:
+            if server.stream is client:
+                server.stream = None
+        client.close()
+        if bulb_ws:
+            bulb_ws.close()

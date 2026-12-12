@@ -1,0 +1,91 @@
+# Project contract
+
+Lamplight is an installable web app for controlling one Shelly bulb on the
+user's local network. It starts with a simulated bulb unless configured to
+connect to a real one. Power and brightness are available for supported bulbs,
+with white temperature and RGB controls shown according to capability.
+
+## Goal and acceptance
+
+A person can open or install Lamplight, operate a supported local bulb, and
+resume control after the server and bulb are reachable again. In biofeedback
+mode, the latest excitement score derived from the Polar H10's beat-to-beat
+intervals should directly drive the lamp. The user can map the score to
+brightness alone or, on a color-capable bulb, to a path through its color
+space alone or to brightness and color together.
+
+Minimize the time from an H10 measurement arriving to the first visible lamp
+response. As soon as a new score is ready, use it for the next available lamp
+update. If the lamp falls behind, keep only the newest pending target so it
+never has to replay stale lighting changes.
+
+- [x] Establish the loopback demo baseline. On 2026-12-12 a disposable server
+  served the shell, manifest, service worker, and icons. Demo reads, power,
+  brightness, white temperature, RGB, and reconnect passed the
+  [local demo gate](VERIFICATION.md#local-demo).
+- [x] Discover the Multicolor Gen3 over mDNS and run a finite sine brightness
+  profile from the phone layout. On 2026-12-12, a Linux Chrome session at
+  390 × 844 selected the advertised lamp (firmware 2.2.1, device login off),
+  started a six-second 4–24% cycle, and closed the tab. Device readbacks rose
+  to 24% and returned to 4% with the original power and white temperature.
+  The reopened app reported completion. Demo checks covered saving, reloading,
+  validation, stopping and manual takeover. Physical phone installation and
+  other bulb models still require their own checks.
+- [ ] Qualify browser install, capability-specific controls, offline shell,
+  and recovery on the target browser or phone. See the [browser gate](VERIFICATION.md#browser-and-installation).
+- [ ] Qualify each affected real-bulb path on an authorized device. See the
+  [hardware gate](VERIFICATION.md#physical-bulb-and-lan).
+- [ ] Replay a known sequence of H10 intervals against the demo. Check low,
+  midrange, and high score mappings in each mode. Brightness-only preserves
+  the selected color, color-only preserves the brightness setting, and
+  combined mode applies both targets from the same score.
+- [ ] Establish a latency baseline on a real H10 and bulb. Record scoring
+  warm-up separately. Once scores are flowing, report median and p95 times
+  from notification receipt to the first visible light change. Timestamp
+  score availability as well so scoring delay can be distinguished from lamp
+  response time. Record the measurement method and bulb transition settings.
+  Compare subsequent changes on the same setup.
+
+For further product qualification, run the browser gate before claiming browser
+installation or offline recovery. Hardware qualification requires access to the
+affected bulb model. The project repository is [GeorgeFejer91/shelly-bulb-pwa](https://github.com/GeorgeFejer91/shelly-bulb-pwa).
+Use the [publication workflow](WORKFLOW.md#git-and-publication) for each commit.
+
+For brightness biofeedback, the browser owns the HR decoder and score in
+[`public/excitement.js`](../public/excitement.js), and
+[`brightness_stream.py`](../brightness_stream.py) owns the relay.
+A score of 0.62 requests 62%. Optional limits clip the result.
+On 2026-12-12, 3,000 synthetic RR inputs matched the pinned ECGaming scorer.
+Chrome 158 on Linux, using synthetic notifications and a loopback demo relay,
+verified calibration at interval 19, coalescing, a five-second stale cutoff
+and manual takeover. Chrome also completed its native chooser, GATT discovery,
+notification subscription and disconnect against an emulated H10. A locally
+served HTTPS Pages subpath passed the same brightness flow and offline shell
+recovery. A loopback Shelly RPC fixture verified one initial status
+read, acknowledged brightness writes, pushed status and both fade durations.
+A Multicolor Bulb Gen3 on firmware 2.2.1 returned status over the real WebSocket
+with authentication disabled. The physical response-time and other mapping-mode
+checks above remain open. GitHub Pages serves the browser app from the repository subpath.
+
+## Architecture and ownership
+
+| Owner | Responsibility |
+| --- | --- |
+| [`server.py`](../server.py) | Python standard-library server, explicit static assets, one active bulb per process, same-origin API, and optional HTTPS. `GET /api/bulb` reads current state, `POST /api/bulb` updates settings, and `POST /api/connection` selects a real or demo bulb. |
+| [`shelly.py`](../shelly.py) | Demo state, local IPv4 and setting validation, Gen1 `/light/0` and Gen2+ RPC transport via curl, and normalized capability/state fields. |
+| [`discovery.py`](../discovery.py) | Browse local mDNS services and identify supported bulb models. The local connection dialog starts discovery and also accepts a manual address. |
+| [`sine_profile.py`](../sine_profile.py), [`public/profiles.js`](../public/profiles.js) | The browser saves named profiles. The relay validates parameters, runs the timed wave and restores the bulb. Manual control, sine playback and H10 share the server’s bulb lock. |
+| [`public/index.html`](../public/index.html), [`public/styles.css`](../public/styles.css), [`public/app.js`](../public/app.js) | Browser controls, capability-based rendering, command feedback, and installation UI. |
+| [`public/sw.js`](../public/sw.js), [`public/manifest.webmanifest`](../public/manifest.webmanifest) | Offline app shell and PWA installation metadata. Live bulb state and commands go to the server. |
+
+The app runs from source with Python 3.10+ and uses curl 7.82+ for manual control of real bulbs. H10 control uses the optional WebSocket package in `requirements.txt`. A named Pages origin can read or update the selected bulb and open the brightness stream when the relay is started with `--pages-origin`.
+The [product README](../README.md) owns supported bulb families and setup.
+
+## LAN and credential boundaries
+
+The server defaults to loopback. Phone use requires the browser-facing HTTPS
+origin documented in the product README. The server checks its configured host
+and write origin. Anyone who can reach the app at that address can control the
+active bulb. Treat the configured network as the access boundary. Bulb credentials
+are held in server memory and passed to curl over standard input when needed.
+Keep credentials and TLS private keys out of source, logs, and examples.
