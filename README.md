@@ -37,6 +37,12 @@ In **Sine profile → Edit profile**, choose a name, minimum and maximum brightn
 
 **Save profile** keeps the settings in this browser on this device. Choose a saved name to reuse it, or save with the same name to update it. **Run on lamp** starts playback on the local server, so you can lock the phone or leave the app. **Run on demo** previews playback with the simulated bulb. Finishing or tapping **Stop profile** restores the starting brightness and power. Manual changes and switching bulbs also end playback. Keep the lamp powered and the server running throughout.
 
+## Sunrise and sunset effects
+
+Select **Sunrise** to fade from dim red-orange to bright warm amber over one minute, then fade back down over the next minute. The bulb switches off at the end. **Sunset** starts at the warm peak and plays the one-minute fade down. With a white-only bulb, the effects change brightness in warm white.
+
+**Stop effect** ends playback and leaves the bulb at its current setting. You can close the app while the relay plays the effect. A pending sunrise timer keeps its start time and takes over when due.
+
 ## Sunrise timer
 
 In **Sunrise timer**, choose a local start time and select **Set timer**. The timer runs once at the next occurrence of that time. A timer set for 08:00 starts at 08:00 and leaves the bulb bright at 08:02. Select **Cancel timer** to clear a pending timer or **Stop sunrise** to leave the lamp at its current setting.

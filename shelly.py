@@ -98,6 +98,9 @@ class DemoBulb:
     def set_wave_level(self, on, brightness):
         self.update({"on": on, "brightness": brightness})
 
+    def set_daylight(self, patch, state):
+        self.update(patch)
+
     address = None
 
     def __init__(self):
@@ -286,23 +289,44 @@ class ShellyBulb:
             ):
                 self.rpc(f"{component}.Set", self.slider_params(patch))
                 return self.read()
-            params = {"id": 0}
-            for setting in ("on", "brightness"):
-                if setting in patch:
-                    params[setting] = patch[setting]
-            if "mode" in patch and component == "RGBCCT":
-                params["mode"] = "rgb" if mode == "color" else "cct"
-            if "temperature" in patch:
-                params["ct"] = patch["temperature"]
-            if "color" in patch:
-                params["rgb"] = list(bytes.fromhex(patch["color"][1:]))
-                if component == "RGBW":
-                    params["white"] = 0
+            params = self._rpc_settings(patch, mode)
             if len(params) == 1:
                 return state
             self.rpc(f"{component}.Set", params)
             return self.read()
 
+        return self._update_gen1(patch, state, mode)
+
+    def set_daylight(self, patch, state):
+        if self.info is None:
+            self.identify()
+        patch = validate_patch(patch, state)
+        component = self.info[1]
+        mode = patch.get("mode", state["mode"])
+        if not component:
+            self._update_gen1(patch, state, mode)
+            return
+        params = self._rpc_settings(patch, mode)
+        params["transition_duration"] = 0.5
+        self.rpc(f"{component}.Set", params)
+
+    def _rpc_settings(self, patch, mode):
+        component = self.info[1]
+        params = {"id": 0}
+        for setting in ("on", "brightness"):
+            if setting in patch:
+                params[setting] = patch[setting]
+        if "mode" in patch and component == "RGBCCT":
+            params["mode"] = "rgb" if mode == "color" else "cct"
+        if "temperature" in patch:
+            params["ct"] = patch["temperature"]
+        if "color" in patch:
+            params["rgb"] = list(bytes.fromhex(patch["color"][1:]))
+            if component == "RGBW":
+                params["white"] = 0
+        return params
+
+    def _update_gen1(self, patch, state, mode):
         params = {}
         if "on" in patch:
             params["turn"] = "on" if patch["on"] else "off"

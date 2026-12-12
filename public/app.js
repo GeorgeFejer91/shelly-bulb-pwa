@@ -33,6 +33,7 @@ let revision = 0;
 let connected = false;
 let connecting = false;
 let installPrompt;
+let bulbPoll;
 
 const pages = location.hostname.endsWith(".github.io");
 const port = Number(new URLSearchParams(location.search).get("relayPort") || 8765);
@@ -52,7 +53,7 @@ const h10 = new H10Control({
   },
 });
 const updateProfiles = setupProfiles(profileCommand);
-const sunrise = setupSunrise(api);
+const sunrise = setupSunrise(api, pollBulb);
 byId("sine-control").hidden = false;
 
 async function profileCommand(body) {
@@ -389,12 +390,15 @@ document.addEventListener("visibilitychange", () => {
   }
 });
 function pollBulb() {
+  clearTimeout(bulbPoll);
+  const effect = sunrise.isEffectRunning();
   const playing = sunrise.isRunning() || (connected && snapshot?.sine?.state === "running");
+  preview.classList.toggle("daylight-playing", effect);
   if (!document.hidden) void sunrise.refresh();
   if (!document.hidden && !connectionDialog.open && !Object.keys(queued).length) void sync();
-  setTimeout(pollBulb, playing ? 1000 : 6500);
+  bulbPoll = setTimeout(pollBulb, effect ? 500 : playing ? 1000 : 6500);
 }
-setTimeout(pollBulb, 1000);
+bulbPoll = setTimeout(pollBulb, 1000);
 
 function updateInstallVisibility() {
   install.hidden = matchMedia("(display-mode: standalone)").matches || navigator.standalone === true;

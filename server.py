@@ -27,6 +27,8 @@ ASSETS = {
     "/profiles.js": "profiles.js",
     "/slider-stream.js": "slider-stream.js",
     "/sunrise.js": "sunrise.js",
+    "/sunrise.svg": "sunrise.svg",
+    "/sunset.svg": "sunset.svg",
     "/pretext.js": "pretext.js",
     "/biofeedback.js": "biofeedback.js",
     "/excitement.js": "excitement.js",
@@ -83,9 +85,13 @@ class Server(ThreadingHTTPServer):
                         self.sunrise.stop()
                     elif body.keys() == {"at"}:
                         self.sunrise.schedule(self.bulb, body["at"])
+                    elif body.keys() == {"play"} and body["play"] in ("sunrise", "sunset"):
+                        self.sunrise.start_effect(self.bulb, body["play"])
+                    elif body.keys() == {"stopEffect"} and body["stopEffect"] is True:
+                        self.sunrise.stop_effect()
                     else:
-                        raise BulbError("Choose a start time or cancel the sunrise.", 400)
-                return self.sunrise.status
+                        raise BulbError("Choose a valid sunrise or sunset action.", 400)
+                return self.sunrise.status | {"effect": self.sunrise.effect}
             if path == "/api/profile":
                 if body == {"stop": True}:
                     self.player.finish()
@@ -117,6 +123,7 @@ class Server(ThreadingHTTPServer):
                     state = next_bulb.read()
                 self.end_stream()
                 self.sunrise.stop()
+                self.sunrise.stop_effect()
                 self.bulb = next_bulb
                 self.player.status = {"state": "idle"}
             support = "ready"
@@ -138,6 +145,7 @@ class Server(ThreadingHTTPServer):
     def server_close(self):
         with self.lock:
             self.sunrise.stop()
+            self.sunrise.stop_effect()
             self.player.finish()
         super().server_close()
 

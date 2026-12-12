@@ -81,6 +81,21 @@
           </div>
           <p id="sine-error" role="alert" class="message" hidden></p>
         </div>
+        <section id="daylight-effects" class="control" aria-labelledby="daylight-title">
+          <h3 id="daylight-title" class="label">Sunrise &amp; sunset</h3>
+          <div class="sunrise-actions">
+            <button id="play-sunrise" type="button" class="button button-outline" aria-describedby="daylight-help" disabled>
+              <img src="./sunrise.svg" width="22" height="22" alt=""> <span>Sunrise</span>
+            </button>
+            <button id="play-sunset" type="button" class="button button-outline" aria-describedby="daylight-help" disabled>
+              <img src="./sunset.svg" width="22" height="22" alt=""> <span>Sunset</span>
+            </button>
+          </div>
+          <p id="daylight-help">Sunrise fades up for one minute, then down for one minute. Sunset plays the fade down.</p>
+          <p id="daylight-status" role="status"></p>
+          <button id="stop-daylight" type="button" class="button button-quiet" hidden>Stop effect</button>
+          <p id="daylight-error" class="message" role="alert" hidden></p>
+        </section>
         <div class="control">
           <h3 class="label">Sunrise timer</h3>
           <p id="sunrise-status" role="status">Checking timer…</p>
