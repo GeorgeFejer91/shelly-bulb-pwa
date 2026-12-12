@@ -37,6 +37,14 @@ In **Sine profile → Edit profile**, choose a name, minimum and maximum brightn
 
 **Save profile** keeps the settings in this browser on this device. Choose a saved name to reuse it, or save with the same name to update it. **Run on lamp** starts playback on the local server, so you can lock the phone or leave the app. **Run on demo** previews playback with the simulated bulb. Finishing or tapping **Stop profile** restores the starting brightness and power. Manual changes and switching bulbs also end playback. Keep the lamp powered and the server running throughout.
 
+## Sunrise timer
+
+In **Sunrise timer**, choose a local start time and select **Set timer**. The timer runs once at the next occurrence of that time. A timer set for 08:00 starts at 08:00 and leaves the bulb bright at 08:02. Select **Cancel timer** to clear a pending timer or **Stop sunrise** to leave the lamp at its current setting.
+
+The relay uses its system clock and keeps the timer while the app is closed. Keep the relay computer running and awake and the selected bulb powered. Restarting the relay or switching bulbs clears the timer. A sunrise takes over from a running sine profile or H10 session. Changing the light manually during sunrise ends the ramp.
+
+The two-minute effect starts at 1% in deep red-orange and brightens through amber to 100% in warm white. Color-capable lamps use RGB during the ramp, and lamps with adjustable white finish at 2750 K or their closest supported temperature. White-only bulbs use a warm white brightness ramp. Fixed-white bulbs ramp brightness. The RGB values approximate the look of successive dawn colors, and actual light output depends on the bulb. [Artificial dawn measurements](https://doi.org/10.1093/sleep/zsaa082) · [CIE color matching data](https://doi.org/10.25039/CIE.DS.xvudnb9b)
+
 ## Polar H10 brightness
 
 Open Lamplight in Chrome on localhost or a trusted HTTPS origin. On Linux, if **Connect H10** is disabled, launch a separate Chrome instance with `google-chrome --user-data-dir=/tmp/lamplight-chrome --enable-features=WebBluetooth http://127.0.0.1:8765`. Adjust the port to match the running relay. Select the demo bulb or a Gen2+ light and turn its power on. Wear the H10, choose **Connect H10**, and select it in Chrome’s Bluetooth chooser. **Calibrating** lasts for the first 18 valid beat intervals. The 19th yields the first brightness target. Reconnecting starts a fresh calibration.

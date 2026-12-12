@@ -1,6 +1,7 @@
 import { H10Control } from "./biofeedback.js";
 import { setupProfiles } from "./profiles.js";
 import { SliderStream } from "./slider-stream.js";
+import { setupSunrise } from "./sunrise.js";
 
 const byId = (id) => document.getElementById(id);
 const preview = byId("preview");
@@ -51,6 +52,7 @@ const h10 = new H10Control({
   },
 });
 const updateProfiles = setupProfiles(profileCommand);
+const sunrise = setupSunrise(api);
 byId("sine-control").hidden = false;
 
 async function profileCommand(body) {
@@ -372,18 +374,23 @@ presetButtons.forEach((button, index) => {
 });
 
 refresh.addEventListener("click", () => {
+  void sunrise.refresh();
   h10.stop();
   if (Object.keys(queued).length) flush();
   else void sync();
 });
-window.addEventListener("online", () => { void sync(); });
+window.addEventListener("online", () => { void sunrise.refresh(); void sync(); });
 window.addEventListener("pagehide", () => sliders.close());
 document.addEventListener("visibilitychange", () => {
   if (document.hidden && !request && !Object.keys(queued).length) sliders.close();
-  if (!document.hidden && !Object.keys(queued).length) void sync();
+  if (!document.hidden) {
+    void sunrise.refresh();
+    if (!Object.keys(queued).length) void sync();
+  }
 });
 function pollBulb() {
-  const playing = connected && snapshot?.sine?.state === "running";
+  const playing = sunrise.isRunning() || (connected && snapshot?.sine?.state === "running");
+  if (!document.hidden) void sunrise.refresh();
   if (!document.hidden && !connectionDialog.open && !Object.keys(queued).length) void sync();
   setTimeout(pollBulb, playing ? 1000 : 6500);
 }

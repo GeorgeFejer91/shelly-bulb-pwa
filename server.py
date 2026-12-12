@@ -17,6 +17,7 @@ from urllib.parse import urlsplit
 from shelly import BulbError, DemoBulb, ShellyBulb
 from discovery import discover_bulbs
 from sine_profile import SinePlayer
+from sunrise_timer import SunriseTimer
 
 
 PUBLIC = Path(__file__).with_name("public")
@@ -25,6 +26,8 @@ ASSETS = {
     "/app.js": "app.js",
     "/profiles.js": "profiles.js",
     "/slider-stream.js": "slider-stream.js",
+    "/sunrise.js": "sunrise.js",
+    "/pretext.js": "pretext.js",
     "/biofeedback.js": "biofeedback.js",
     "/excitement.js": "excitement.js",
     "/ECGaming-LICENSE.txt": "ECGaming-LICENSE.txt",
@@ -37,12 +40,16 @@ ASSETS = {
     "/favicon.png": "favicon.png",
 }
 
+PAGES_WRITE_PATHS = {"/api/bulb", "/api/profile", "/api/sunrise"}
+PAGES_PATHS = PAGES_WRITE_PATHS | {"/api/brightness", "/api/sliders"}
+
 
 class Server(ThreadingHTTPServer):
     def __init__(self, bind, port, bulb, origin, pages_origin=None, rise_ms=280, fall_ms=650):
         self.bulb = bulb
         self.lock = threading.Lock()
         self.player = SinePlayer(self.lock)
+        self.sunrise = SunriseTimer(self.lock, self.prepare_sunrise)
         self.discovery_lock = threading.Lock()
         self.discovery_until = 0
         self.discovered = []
@@ -70,6 +77,15 @@ class Server(ThreadingHTTPServer):
                     self.discovery_until = time.monotonic() + 2
                 return {"bulbs": self.discovered}
         with self.lock:
+            if path == "/api/sunrise":
+                if method == "POST":
+                    if body.keys() == {"cancel"} and body["cancel"] is True:
+                        self.sunrise.stop()
+                    elif body.keys() == {"at"}:
+                        self.sunrise.schedule(self.bulb, body["at"])
+                    else:
+                        raise BulbError("Choose a start time or cancel the sunrise.", 400)
+                return self.sunrise.status
             if path == "/api/profile":
                 if body == {"stop": True}:
                     self.player.finish()
@@ -77,6 +93,7 @@ class Server(ThreadingHTTPServer):
                     if self.stream:
                         raise BulbError("Stop H10 control before starting a profile.", 409)
                     self.player.start(self.bulb, body)
+                    self.sunrise.stop_playback()
                 return self.player.status
             elif method == "GET":
                 state = self.bulb.read()
@@ -84,6 +101,7 @@ class Server(ThreadingHTTPServer):
                 self.end_stream()
                 self.player.finish()
                 state = self.bulb.update(body)
+                self.sunrise.stop_playback()
             else:
                 if body == {"demo": True}:
                     next_bulb = DemoBulb()
@@ -98,6 +116,7 @@ class Server(ThreadingHTTPServer):
                     self.player.finish()
                     state = next_bulb.read()
                 self.end_stream()
+                self.sunrise.stop()
                 self.bulb = next_bulb
                 self.player.status = {"state": "idle"}
             support = "ready"
@@ -107,6 +126,10 @@ class Server(ThreadingHTTPServer):
                 support = "gen1"
             return state | {"sine": self.player.status, "streamSupport": support, "sliderStream": support == "ready"}
 
+    def prepare_sunrise(self):
+        self.end_stream()
+        self.player.finish()
+
     def end_stream(self):
         if self.stream:
             self.stream.close(1000, "Manual control selected.")
@@ -114,6 +137,7 @@ class Server(ThreadingHTTPServer):
 
     def server_close(self):
         with self.lock:
+            self.sunrise.stop()
             self.player.finish()
         super().server_close()
 
@@ -134,7 +158,7 @@ class Handler(BaseHTTPRequestHandler):
         self.send_header("Cache-Control", "no-store")
         self.send_header("X-Content-Type-Options", "nosniff")
         self.send_header("Referrer-Policy", "no-referrer")
-        if self.from_pages() and urlsplit(self.path).path in {"/api/bulb", "/api/brightness", "/api/profile", "/api/sliders"}:
+        if self.from_pages() and urlsplit(self.path).path in PAGES_PATHS:
             self.send_header("Access-Control-Allow-Origin", self.server.pages_origin)
             self.send_header("Vary", "Origin")
             self.send_header("Access-Control-Allow-Methods", "GET, POST")
@@ -163,7 +187,7 @@ class Handler(BaseHTTPRequestHandler):
         path = urlsplit(self.path).path
         origin = self.headers.get("Origin", "")
         local_origin = origin in self.server.origins and urlsplit(origin).netloc == host
-        if self.command == "OPTIONS" and path in {"/api/bulb", "/api/brightness", "/api/profile", "/api/sliders"} and self.from_pages():
+        if self.command == "OPTIONS" and path in PAGES_PATHS and self.from_pages():
             self.reply(b"", "text/plain", 204)
             return
         if self.command == "GET" and path in {"/api/brightness", "/api/sliders"}:
@@ -190,6 +214,7 @@ class Handler(BaseHTTPRequestHandler):
         if (self.command, path) not in {
             ("GET", "/api/bulb"), ("POST", "/api/bulb"), ("POST", "/api/connection"),
             ("POST", "/api/discovery"), ("POST", "/api/profile"),
+            ("GET", "/api/sunrise"), ("POST", "/api/sunrise"),
         }:
             self.json_reply({"error": "Page not found."}, 404)
             return
@@ -197,7 +222,7 @@ class Handler(BaseHTTPRequestHandler):
         try:
             body = None
             if self.command == "POST":
-                if not (local_origin or (path in {"/api/bulb", "/api/profile"} and self.from_pages())):
+                if not (local_origin or (path in PAGES_WRITE_PATHS and self.from_pages())):
                     raise BulbError("Open Lamplight directly to send commands.", 403)
                 if self.headers.get_content_type() != "application/json":
                     raise BulbError("Expected a JSON request.", 415)

@@ -152,6 +152,7 @@ def serve_sliders(server, client, bulb, bulb_ws, state):
                 bulb_ws.call("Set", params)
             else:
                 bulb.update(patch)
+            server.sunrise.stop_playback()
             client.send(json.dumps({"type": "ack", "patch": restored | patch, "sine": server.player.status}))
 
 
@@ -180,6 +181,8 @@ def serve_stream(handler, manual=False):
                     raise BulbError("H10 control requires a Gen2+ light or the demo bulb.")
                 bulb_ws = ShellyStream(bulb, client, push_state=not manual)
                 state = bulb.state_from(bulb_ws.call("GetStatus", {"id": 0}))
+            if not manual:
+                server.sunrise.stop_playback()
         if manual:
             serve_sliders(server, client, bulb, bulb_ws, state)
             return

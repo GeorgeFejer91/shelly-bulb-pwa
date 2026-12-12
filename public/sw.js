@@ -1,8 +1,9 @@
 const scope = new URL(self.registration.scope);
 const prefix = `lamplight-shell-${scope.pathname}-`;
-const CACHE = prefix + "v4";
+const CACHE = prefix + "v5";
 const paths = [
-  "./", "app.js", "profiles.js", "slider-stream.js", "biofeedback.js", "excitement.js", "styles.css", "manifest.webmanifest",
+  "./", "app.js", "profiles.js", "slider-stream.js", "sunrise.js", "pretext.js",
+  "biofeedback.js", "excitement.js", "styles.css", "manifest.webmanifest",
   "favicon.png", "icon-192.png", "icon-512.png", "icon-maskable.png",
 ].map((path) => new URL(path, scope).pathname);
 

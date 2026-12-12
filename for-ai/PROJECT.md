@@ -38,6 +38,13 @@ never has to replay stale lighting changes.
   during motion and reported the final 80% before pointer release. First
   input to WebSocket send was 0.3 ms in that run. This measures dispatch.
   The timing of visible light output and physical-phone latency remain open.
+- [x] Verify the one-shot sunrise timer on the demo relay. On 2026-12-12,
+  with the browser closed, the timed demo started in RGB at 1%, reached 5%
+  at 60 seconds and 18% at 90 seconds, and finished at 100% and 2750 K.
+  Chrome 158 on Linux verified scheduling, reload, keyboard cancellation,
+  responsive controls, and offline shell recovery. Loopback checks covered
+  manual slider takeover and H10 handoff. Sunrise on a physical bulb remains
+  covered by the hardware gate.
 - [ ] Qualify browser install, capability-specific controls, offline shell,
   and recovery on the target browser or phone. See the [browser gate](VERIFICATION.md#browser-and-installation).
 - [ ] Qualify each affected real-bulb path on an authorized device. See the
@@ -87,6 +94,7 @@ mapping-mode checks above remain open.
 | [`public/slider-stream.js`](../public/slider-stream.js), [`brightness_stream.py`](../brightness_stream.py) | Warm manual slider WebSockets for compatible bulbs and the demo. Writes share the bulb lock with profiles and H10. Manual HTTP remains available while connecting. |
 | [`discovery.py`](../discovery.py) | Browse local mDNS services and identify supported bulb models. The local connection dialog starts discovery and also accepts a manual address. |
 | [`sine_profile.py`](../sine_profile.py), [`public/profiles.js`](../public/profiles.js) | The browser saves named profiles. The relay validates parameters, runs the timed wave and restores the bulb. Manual control, sine playback and H10 share the server’s bulb lock. |
+| [`sunrise_timer.py`](../sunrise_timer.py), [`public/sunrise.js`](../public/sunrise.js) | The browser submits the next local start time to `/api/sunrise`. The relay keeps one timer in memory and owns the two-minute ramp under its bulb lock. |
 | [`public/index.html`](../public/index.html), [`public/styles.css`](../public/styles.css), [`public/app.js`](../public/app.js) | Browser controls, capability-based rendering, command feedback, and installation UI. |
 | [`public/sw.js`](../public/sw.js), [`public/manifest.webmanifest`](../public/manifest.webmanifest) | Offline app shell and PWA installation metadata. Live bulb state and commands go to the server. |
 

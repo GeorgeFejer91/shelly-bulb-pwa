@@ -82,6 +82,20 @@
           <p id="sine-error" role="alert" class="message" hidden></p>
         </div>
         <div class="control">
+          <h3 class="label">Sunrise timer</h3>
+          <p id="sunrise-status" role="status">Checking timer…</p>
+          <form id="sunrise-form" aria-describedby="sunrise-help">
+            <label for="sunrise-time">Start time</label>
+            <input id="sunrise-time" type="time" value="08:00" required disabled>
+            <div class="sunrise-actions">
+              <button id="set-sunrise" type="submit" class="button button-outline" disabled>Set timer</button>
+              <button id="cancel-sunrise" type="button" class="button button-quiet" hidden>Cancel timer</button>
+            </div>
+            <p id="sunrise-help">Runs once for 2 minutes. Keep the Lamplight relay awake.</p>
+            <p id="sunrise-error" class="message" role="alert" hidden></p>
+          </form>
+        </div>
+        <div class="control">
           <div class="control-heading">
             <div>
               <h3 class="label">Polar H10</h3>

@@ -204,3 +204,16 @@ dialog::backdrop { background: #251b13a3; }
   #profile-dialog .dialog-actions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
   #run-profile { grid-column: 1 / -1; }
 }
+
+#sunrise-status, #sunrise-help { color: var(--muted); font-size: .85rem; overflow-wrap: anywhere; }
+#sunrise-form { margin-top: 8px; }
+#sunrise-form label { display: block; font-size: .85rem; font-weight: 640; }
+#sunrise-time {
+  display: block; width: min(100%, 12rem); min-height: 44px; margin-block: 4px 8px;
+  padding: 6px 10px; border: 1px solid var(--edge); border-radius: 7px;
+  background: #fffdf8; color: var(--ink);
+}
+.sunrise-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.sunrise-actions .button { max-width: 100%; text-align: center; overflow-wrap: break-word; }
+.sunrise-stacked .button { flex-basis: 100%; }
+#sunrise-help, #sunrise-error { margin-top: 8px; }
