@@ -68,7 +68,7 @@ class StreamTest(unittest.TestCase):
                         self.assertEqual(by_type["state"]["state"]["temperature"], 3300)
                     self.assertEqual(calls, [
                         ("RGBCCT.GetStatus", {"id": 0}),
-                        ("RGBCCT.Set", {"id": 0, "brightness": 62, "transition_duration": 0.28}),
+                        ("RGBCCT.Set", {"id": 0, "brightness": 62, "transition_duration": 0.5}),
                         ("RGBCCT.Set", {"id": 0, "brightness": 0, "transition_duration": 0.65}),
                     ])
 

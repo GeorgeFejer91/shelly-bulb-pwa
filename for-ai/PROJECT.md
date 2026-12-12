@@ -63,9 +63,13 @@ notification subscription and disconnect against an emulated H10. A locally
 served HTTPS Pages subpath passed the same brightness flow and offline shell
 recovery. A loopback Shelly RPC fixture verified one initial status
 read, acknowledged brightness writes, pushed status and both fade durations.
-A Multicolor Bulb Gen3 on firmware 2.2.1 returned status over the real WebSocket
-with authentication disabled. The physical response-time and other mapping-mode
-checks above remain open. GitHub Pages serves the browser app from the repository subpath.
+On 2026-12-12, Chrome opened the deployed Pages URL and adjusted a Multicolor
+Bulb Gen3 (firmware 2.2.1, device login off). Direct device reads confirmed
+67% initially, 69% from the live slider, 70% from a synthetic H10 score, and
+67% again after restoration. The device acknowledged the WebSocket write.
+Power, white mode and white temperature were preserved. This firmware rejects
+explicit fades below 500 ms. Optical latency with a real H10 and the other
+mapping-mode checks above remain open.
 
 ## Architecture and ownership
 

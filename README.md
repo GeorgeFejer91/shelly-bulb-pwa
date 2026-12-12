@@ -11,7 +11,7 @@ Requires Python 3.10+ and curl 7.82+ for real bulb control. Install the local di
 ```sh
 python3 -m venv .venv
 .venv/bin/python -m pip install -r requirements.txt
-.venv/bin/python server.py
+.venv/bin/python server.py --pages-origin https://georgefejer91.github.io
 ```
 
 1. Leave the server running on a computer on the bulb’s network.
@@ -41,7 +41,7 @@ Open Lamplight in Chrome on localhost or a trusted HTTPS origin. On Linux, if **
 
 The default target is `round(excitement_score × 100)`. A score of 0.62 requests **62%**. Under **Brightness limits**, you can clip the result at a floor or ceiling. With limits of 20–80%, 0.62 still requests 62%. Lamplight uses the same rolling ten-interval RMSSD and session statistics as the plane. Chrome subscribes to the standard heart-rate measurement and processes every RR interval in each notification. HR, RR, and the score stay in the tab. [ECGaming scorer](https://github.com/GeorgeFejer91/ECGaming/blob/4412a9edaeb39c93bd6822e0cf20cc517b83f288/src/vendor/affect-tracker/polar-stream.js#L363-L434)
 
-H10 notifications normally arrive about once per second. Each notification can immediately submit a changed target. While one command awaits acknowledgment, the browser keeps only the newest waiting target. The relay uses a persistent Shelly RPC WebSocket for acknowledgments and status notifications. A real bulb performs the fade. Defaults are 280 ms up and 650 ms down, adjustable with server options such as `--rise-ms 200 --fall-ms 800`. The demo records the target immediately. [Plane mapping](https://github.com/GeorgeFejer91/ECGaming/blob/4412a9edaeb39c93bd6822e0cf20cc517b83f288/src/signals/mappings.ts#L69-L79) · [Shelly transitions](https://shelly-api-docs.shelly.cloud/gen2/ComponentsAndServices/RGBCCT/#rgbcctset) · [Polar H10 streams](https://github.com/polarofficial/polar-ble-sdk/blob/master/documentation/products/PolarH10.md)
+H10 notifications normally arrive about once per second. Each notification can immediately submit a changed target. While one command awaits acknowledgment, the browser keeps only the newest waiting target. The relay uses a persistent Shelly RPC WebSocket for acknowledgments and status notifications. A real bulb performs the fade. The default physical fades are 500 ms up and 650 ms down. The tested Multicolor Gen3 accepts explicit fades starting at 500 ms, so the relay raises shorter requests to 500 ms. Adjust them with options such as `--rise-ms 550 --fall-ms 800`. The duration affects the fade only. The brightness target is sent immediately. The demo records the target immediately. [Plane mapping](https://github.com/GeorgeFejer91/ECGaming/blob/4412a9edaeb39c93bd6822e0cf20cc517b83f288/src/signals/mappings.ts#L69-L79) · [Shelly transitions](https://shelly-api-docs.shelly.cloud/gen2/ComponentsAndServices/RGBCCT/#rgbcctset) · [Polar H10 streams](https://github.com/polarofficial/polar-ble-sdk/blob/master/documentation/products/PolarH10.md)
 
 **Stop H10**, a sensor disconnect, or five seconds without a valid RR interval returns control to the slider and leaves the last submitted brightness in place. Power and color controls also let you take over. Gen1 bulbs use the manual controls.
 
