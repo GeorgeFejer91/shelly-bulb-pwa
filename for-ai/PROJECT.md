@@ -127,9 +127,9 @@ The [product README](../README.md) owns supported bulb families and setup.
 
 The server defaults to loopback. The Pages app can reach a LAN relay with a
 trusted HTTPS origin or through Chrome's local network permission with an
-explicit `--lan-relay` address. That HTTP relay accepts the configured Pages
-origin on the selected interface and uses it for mDNS. The Pages app can select
-only an advertised address from the latest relay scan. Device login stays in the
-relay-host app. Credentials are held in server memory and passed to curl over
+explicit `--lan-relay` address. That HTTP relay serves the Wi-Fi app and accepts
+the configured Pages origin on the selected interface. Both use mDNS on that
+interface and can select only an advertised address from the latest relay scan.
+Device login stays in the relay-host app. Credentials are held in server memory and passed to curl over
 standard input when needed. Keep credentials and TLS private keys out of source,
 logs, and examples.

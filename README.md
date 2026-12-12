@@ -77,7 +77,7 @@ On the same Wi-Fi, Chrome on Android can use the computer’s LAN address. Repla
 .venv/bin/python server.py --pages-origin https://georgefejer91.github.io --lan-relay 192.168.1.20
 ```
 
-Open the Pages URL on the phone with `?relay=192.168.1.20` and choose **Find lamps**. For a nondefault port, add `&relayPort=8766` and start the relay with `--port 8766`. The HTTP relay accepts the configured Pages origin on the chosen LAN address. [Chrome local network access](https://developer.chrome.com/docs/modern-web-guidance/guides/security/local-network-access)
+Open the Pages URL on the phone with `?relay=192.168.1.20` and choose **Find lamps**. For a nondefault port, add `&relayPort=8766` and start the relay with `--port 8766`. If Chrome blocks that request, choose **Open on Wi-Fi** or visit `http://192.168.1.20:8765/` directly for lamp discovery and control. Both links require the phone to reach that address and port through the local network and the computer's firewall. Web Bluetooth for the Polar H10 requires HTTPS on the phone. [Chrome local network access](https://developer.chrome.com/docs/modern-web-guidance/guides/security/local-network-access) · [Chrome Web Bluetooth](https://developer.chrome.com/docs/capabilities/bluetooth)
 
 ## Use from a phone
 

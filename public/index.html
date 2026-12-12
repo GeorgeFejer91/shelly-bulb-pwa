@@ -32,6 +32,7 @@
       <button id="connection" class="button button-outline" type="button" aria-haspopup="dialog">
         <span class="icon icon-link" aria-hidden="true"></span><span id="connection-label">Connect bulb</span>
       </button>
+      <a id="local-app" class="button button-outline" hidden>Open on Wi-Fi</a>
     </div>
     <p id="app-error" class="message" role="alert" hidden></p>
 
@@ -196,6 +197,7 @@
         <div class="discovery-row">
           <span id="discovery-status" role="status"></span>
           <button type="button" id="find-lamps" class="button button-quiet">Search again</button>
+          <a id="local-discovery" class="button button-outline" hidden>Open on Wi-Fi</a>
         </div>
         <div id="manual-connection">
           <label for="address">Bulb IP address</label>

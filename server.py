@@ -72,9 +72,11 @@ class Server(ThreadingHTTPServer):
         self.hosts = {urlsplit(value).netloc for value in self.origins}
         self.lan_relay = lan_relay
         self.lan_host = None
+        socket_origins = self.origins.copy()
         if lan_relay:
             self.lan_host = str(lan_relay) if port == 80 else f"{lan_relay}:{port}"
-        self.socket_origins = " ".join(sorted(origin.replace("http", "ws", 1) for origin in self.origins))
+            socket_origins.add(f"http://{self.lan_host}")
+        self.socket_origins = " ".join(sorted(origin.replace("http", "ws", 1) for origin in socket_origins))
 
     def require_discovered(self, body):
         if body.keys() != {"address"}:
@@ -83,14 +85,14 @@ class Server(ThreadingHTTPServer):
             if not any(lamp["address"] == body["address"] for lamp in self.discovered):
                 raise BulbError("Search again and select a discovered lamp.", 400)
 
-    def handle_bulb(self, method, path, body, *, from_pages=False):
+    def handle_bulb(self, method, path, body, *, discovery_only=False):
         if path == "/api/discovery":
             with self.discovery_lock:
                 if time.monotonic() >= self.discovery_until:
                     self.discovered = discover_bulbs(self.lan_relay)
                     self.discovery_until = time.monotonic() + 2
                 return {"bulbs": self.discovered}
-        if from_pages and path == "/api/connection":
+        if discovery_only and path == "/api/connection":
             self.require_discovered(body)
         with self.lock:
             if path == "/api/sunrise":
@@ -115,7 +117,7 @@ class Server(ThreadingHTTPServer):
                     self.player.start(self.bulb, body)
                     self.sunrise.stop_playback()
                 return self.player.status
-            elif method == "GET" or (from_pages and path == "/api/connection" and self.bulb.address == body["address"]):
+            elif method == "GET" or (discovery_only and path == "/api/connection" and self.bulb.address == body["address"]):
                 state = self.bulb.read()
             elif path == "/api/bulb":
                 self.end_stream()
@@ -204,20 +206,26 @@ class Handler(BaseHTTPRequestHandler):
     def handle_request(self):
         host = self.headers.get("Host", "").lower()
         path = urlsplit(self.path).path
+        origin = self.headers.get("Origin", "")
         pages = self.from_pages()
         destination = ipaddress.IPv4Address(self.connection.getsockname()[0]) if self.server.lan_relay else None
-        if destination and not destination.is_loopback:
-            # The LAN listener accepts just the configured interface and Pages API.
+        on_lan = destination is not None and not destination.is_loopback
+        if on_lan:
             peer = ipaddress.IPv4Address(self.client_address[0])
-            if (host != self.server.lan_host or destination != self.server.lan_relay or not pages
-                    or path not in PAGES_PATHS or not any(peer in network for network in LOCAL_NETWORKS)):
-                self.json_reply({"error": "Open the configured GitHub Pages app to use this relay."}, 403)
+            local_origin = origin == f"http://{self.server.lan_host}"
+            # Same-origin GET requests and page navigations can omit Origin.
+            local_read = not origin and self.command in {"GET", "HEAD"}
+            local_path = path in ASSETS or path in PAGES_PATHS
+            if (host != self.server.lan_host or destination != self.server.lan_relay
+                    or not any(peer in network for network in LOCAL_NETWORKS)
+                    or not ((pages and path in PAGES_PATHS) or (local_path and (local_origin or local_read)))):
+                self.json_reply({"error": "Open Lamplight at its configured address."}, 403)
                 return
-        elif host not in self.server.hosts:
-            self.json_reply({"error": "Open Lamplight at its configured address."}, 403)
-            return
-        origin = self.headers.get("Origin", "")
-        local_origin = origin in self.server.origins and urlsplit(origin).netloc == host
+        else:
+            if host not in self.server.hosts:
+                self.json_reply({"error": "Open Lamplight at its configured address."}, 403)
+                return
+            local_origin = origin in self.server.origins and urlsplit(origin).netloc == host
         if self.command == "OPTIONS" and path in PAGES_PATHS and pages:
             self.reply(b"", "text/plain", 204)
             return
@@ -267,7 +275,7 @@ class Handler(BaseHTTPRequestHandler):
                 except (ValueError, TimeoutError) as exc:
                     raise BulbError("Invalid request body.", 400) from exc
 
-            state = self.server.handle_bulb(self.command, path, body, from_pages=pages)
+            state = self.server.handle_bulb(self.command, path, body, discovery_only=pages or on_lan)
             self.json_reply(state)
         except BulbError as exc:
             self.json_reply({"error": str(exc)}, exc.status)
