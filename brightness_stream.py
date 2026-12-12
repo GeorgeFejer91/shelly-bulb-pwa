@@ -13,7 +13,7 @@ from websockets.server import ServerProtocol
 from websockets.sync.client import connect
 from websockets.sync.server import ServerConnection
 
-from shelly import BulbError, DemoBulb, integer_between, validate_patch
+from shelly import BulbError, DemoBulb, integer_between
 
 
 def accept(handler):
@@ -39,10 +39,9 @@ def digest(value):
 
 
 class ShellyStream:
-    def __init__(self, bulb, client, push_state=True):
+    def __init__(self, bulb, client):
         self.bulb = bulb
         self.client = client
-        self.push_state = push_state
         self.component = bulb.info[1]
         self.key = self.component.lower() + ":0"
         self.src = "lamplight-" + secrets.token_hex(4)
@@ -89,9 +88,8 @@ class ShellyStream:
             self.client.close(1011, "Bulb connection closed.")
 
     def publish_state(self):
-        if self.push_state:
-            state = self.bulb.state_from(self.light)
-            self.client.send(json.dumps({"type": "state", "state": state}))
+        state = self.bulb.state_from(self.light)
+        self.client.send(json.dumps({"type": "state", "state": state}))
 
     def auth(self):
         realm = self.challenge["realm"]
@@ -133,29 +131,7 @@ class ShellyStream:
             self.nonce_count = 0
 
 
-def serve_sliders(server, client, bulb, bulb_ws, state):
-    client.send(json.dumps({"type": "ready", "address": state["address"]}))
-    for data in client:
-        target = json.loads(data)
-        if (not isinstance(data, str) or not isinstance(target, dict) or not target
-                or target.keys() - {"brightness", "temperature"}):
-            raise BulbError("Expected a brightness or temperature slider setting.")
-        patch = validate_patch(target, state)
-        with server.lock:
-            if server.bulb is not bulb:
-                raise BulbError("The selected bulb changed. Refresh the connection.")
-            server.end_stream()
-            restored = server.player.original if server.player.cancel else {}
-            server.player.finish()
-            if bulb_ws:
-                params = bulb.slider_params(patch)
-                bulb_ws.call("Set", params)
-            else:
-                bulb.update(patch)
-            client.send(json.dumps({"type": "ack", "patch": restored | patch, "sine": server.player.status}))
-
-
-def serve_stream(handler, manual=False):
+def serve_stream(handler):
     server = handler.server
     try:
         client = accept(handler)
@@ -164,27 +140,22 @@ def serve_stream(handler, manual=False):
     bulb_ws = None
     try:
         with server.lock:
-            if not manual and server.player.cancel:
+            if server.player.cancel:
                 raise BulbError("Stop the sine profile before starting H10 control.")
-            if not manual and server.stream is not None:
+            if server.stream is not None:
                 raise BulbError("Another brightness session is active.")
-            if not manual:
-                server.stream = client
+            server.stream = client
             bulb = server.bulb
             if isinstance(bulb, DemoBulb):
-                state = bulb.read()
+                previous = bulb.read()["brightness"]
             else:
                 if bulb.info is None:
                     bulb.identify()
                 if not bulb.info[1]:
                     raise BulbError("H10 control requires a Gen2+ light or the demo bulb.")
-                bulb_ws = ShellyStream(bulb, client, push_state=not manual)
-                state = bulb.state_from(bulb_ws.call("GetStatus", {"id": 0}))
-        if manual:
-            serve_sliders(server, client, bulb, bulb_ws, state)
-            return
-        previous = state["brightness"]
-        client.send(json.dumps({"type": "ready", "brightness": previous}))
+                bulb_ws = ShellyStream(bulb, client)
+                previous = bulb.state_from(bulb_ws.call("GetStatus", {"id": 0}))["brightness"]
+            client.send(json.dumps({"type": "ready", "brightness": previous}))
         for data in client:
             target = json.loads(data)
             if (not isinstance(data, str) or not isinstance(target, dict) or target.keys() != {"brightness"}
