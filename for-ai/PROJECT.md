@@ -31,6 +31,13 @@ never has to replay stale lighting changes.
   The reopened app reported completion. Demo checks covered saving, reloading,
   validation, stopping and manual takeover. Physical phone installation and
   other bulb models still require their own checks.
+- [x] Verify live manual slider updates on 2026-12-12. Chrome 158 on Linux at
+  390 × 844 produced twelve brightness inputs during a drag. The previous
+  debounce sent zero commands during motion. The revised demo sent twelve.
+  The Multicolor Gen3 (firmware 2.2.1, device login off) received commands
+  during motion and reported the final 80% before pointer release. First
+  input to WebSocket send was 0.3 ms in that run. This measures dispatch.
+  The timing of visible light output and physical-phone latency remain open.
 - [ ] Qualify browser install, capability-specific controls, offline shell,
   and recovery on the target browser or phone. See the [browser gate](VERIFICATION.md#browser-and-installation).
 - [ ] Qualify each affected real-bulb path on an authorized device. See the
@@ -77,6 +84,7 @@ mapping-mode checks above remain open.
 | --- | --- |
 | [`server.py`](../server.py) | Python standard-library server, explicit static assets, one active bulb per process, same-origin API, and optional HTTPS. `GET /api/bulb` reads current state, `POST /api/bulb` updates settings, and `POST /api/connection` selects a real or demo bulb. |
 | [`shelly.py`](../shelly.py) | Demo state, local IPv4 and setting validation, Gen1 `/light/0` and Gen2+ RPC transport via curl, and normalized capability/state fields. |
+| [`public/slider-stream.js`](../public/slider-stream.js), [`brightness_stream.py`](../brightness_stream.py) | Warm manual slider WebSockets for compatible bulbs and the demo. Writes share the bulb lock with profiles and H10. Manual HTTP remains available while connecting. |
 | [`discovery.py`](../discovery.py) | Browse local mDNS services and identify supported bulb models. The local connection dialog starts discovery and also accepts a manual address. |
 | [`sine_profile.py`](../sine_profile.py), [`public/profiles.js`](../public/profiles.js) | The browser saves named profiles. The relay validates parameters, runs the timed wave and restores the bulb. Manual control, sine playback and H10 share the server’s bulb lock. |
 | [`public/index.html`](../public/index.html), [`public/styles.css`](../public/styles.css), [`public/app.js`](../public/app.js) | Browser controls, capability-based rendering, command feedback, and installation UI. |

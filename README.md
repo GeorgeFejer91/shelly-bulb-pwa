@@ -21,6 +21,8 @@ python3 -m venv .venv
 
 Leave the server running while you use the app. It relays commands directly to the bulb over your local network. The app can open from its cache when the server is offline and control resumes when both the server and bulb are reachable.
 
+Drag the brightness or temperature slider to adjust the lamp as you move. Brightness maps directly to whole percentages. On a Gen3 bulb, Lamplight opens WebSocket connections in advance and sends the newest waiting position as soon as the bulb acknowledges the previous one. The Multicolor Gen3 accepts a minimum per-command fade of 0.5 seconds. Manual HTTP control also sends during the drag when streaming is unavailable.
+
 The connection you choose in the browser lasts while the server is running. To start the server with the real bulb selected, use:
 
 ```sh
@@ -57,7 +59,7 @@ Select your bulb in the local Lamplight window, then open the Pages app and allo
 
 ## Use from a phone
 
-Keep Lamplight running on a computer that can reach the bulb. Phone installation requires an HTTPS address that the phone trusts. If you already have HTTPS on your LAN, you can reverse proxy that origin to `http://127.0.0.1:8765`, preserve the incoming `Host`, forward WebSocket upgrades for `/api/brightness`, and start Lamplight with `--origin https://your-local-name`.
+Keep Lamplight running on a computer that can reach the bulb. Phone installation requires an HTTPS address that the phone trusts. If you already have HTTPS on your LAN, you can reverse proxy that origin to `http://127.0.0.1:8765`, preserve the incoming `Host`, forward WebSocket upgrades for `/api/sliders` and `/api/brightness`, and start Lamplight with `--origin https://your-local-name`.
 
 You can also serve HTTPS directly. This example uses a certificate for the computer’s LAN IP. If using a local CA such as [mkcert](https://github.com/FiloSottile/mkcert#mobile-devices), install its **public root certificate** on your phone first. The certificate pair below belongs on the computer running the server.
 

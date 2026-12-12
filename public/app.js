@@ -1,5 +1,6 @@
 import { H10Control } from "./biofeedback.js";
 import { setupProfiles } from "./profiles.js";
+import { SliderStream } from "./slider-stream.js";
 
 const byId = (id) => document.getElementById(id);
 const preview = byId("preview");
@@ -26,14 +27,16 @@ let snapshot = null;
 let queued = {};
 let sending = {};
 let request = null;
+let reading = null;
+let revision = 0;
 let connected = false;
 let connecting = false;
-let updateTimer;
 let installPrompt;
 
 const pages = location.hostname.endsWith(".github.io");
 const port = Number(new URLSearchParams(location.search).get("relayPort") || 8765);
 const relay = pages ? `http://127.0.0.1:${Number.isInteger(port) && port > 0 && port <= 65535 ? port : 8765}` : location.origin;
+const sliders = new SliderStream(relay);
 if (pages) {
   connection.hidden = true;
   const localLink = byId("local-app");
@@ -55,6 +58,7 @@ async function profileCommand(body) {
     throw new Error("Finish the current control action, then try again.");
   }
   connecting = true;
+  ++revision;
   render();
   try {
     if (request) await request.catch(() => {});
@@ -103,7 +107,7 @@ function render() {
   power.disabled = brightness.disabled = !enabled;
   brightness.disabled ||= Boolean(h10.session);
   const waveActive = snapshot?.sine?.state === "running";
-  h10.update(enabled && !waveActive, snapshot?.streamSupport, Boolean(request) || Object.keys(queued).length > 0);
+  h10.update(enabled && !waveActive, snapshot?.streamSupport, Boolean(request || reading) || Object.keys(queued).length > 0);
   updateProfiles(snapshot?.sine, enabled && Boolean(snapshot?.sine) && !h10.session &&
     !Object.keys(queued).length, connecting, snapshot?.demo);
   byId("mode-white").disabled = byId("mode-color").disabled = !enabled;
@@ -197,24 +201,36 @@ async function api(path, body) {
 }
 
 async function sync(patch = null) {
-  if (request || connecting || h10.session) return;
+  if (request || connecting || h10.session || (!patch && reading)) return;
+  const current = ++revision;
+  const ack = patch && sliders.send(patch);
+  const operation = ack
+    ? ack.then(frame => ({ ...snapshot, ...frame.patch, sine: frame.sine }))
+    : api("/api/bulb", patch);
+  if (patch) request = operation;
+  else reading = operation;
   refresh.setAttribute("aria-busy", "true");
-  request = api("/api/bulb", patch);
   render();
   try {
-    snapshot = await request;
+    const state = await operation;
+    if (current !== revision) return;
+    snapshot = state;
+    sliders.warm(state);
     connected = true;
     showError(byId("app-error"));
   } catch (error) {
+    if (current !== revision) return;
     connected = false;
     queued = {};
     showError(byId("app-error"), error.message);
   } finally {
-    request = null;
-    sending = {};
-    refresh.removeAttribute("aria-busy");
-    render();
-    if (connected && Object.keys(queued).length) flush();
+    if (patch) {
+      request = null;
+      sending = {};
+    } else reading = null;
+    if (!request && !reading) refresh.removeAttribute("aria-busy");
+    if (connected && !connecting && !request && Object.keys(queued).length) flush();
+    else render();
   }
 }
 
@@ -225,15 +241,13 @@ function flush() {
   void sync(sending);
 }
 
-function change(patch, delay = 0) {
+function change(patch) {
   if (!connected || connecting) return;
   h10.stop();
   if (patch.mode === "white") delete queued.color;
   if (patch.mode === "color") delete queued.temperature;
   Object.assign(queued, patch);
-  render();
-  clearTimeout(updateTimer);
-  if (delay) updateTimer = setTimeout(flush, delay);
+  if (request) render();
   else flush();
 }
 
@@ -299,12 +313,14 @@ async function connectTo(body) {
   h10.stop();
   showError(byId("connection-error"));
   connecting = true;
+  ++revision;
   setText(byId("connection-progress"), body.demo ? "Switching to demo…" : "Connecting to bulb…");
   byId("connect").disabled = byId("use-demo").disabled = byId("cancel-connect").disabled = true;
   render();
   try {
     if (request) await request.catch(() => {});
     snapshot = await api("/api/connection", body);
+    sliders.warm(snapshot, true);
     queued = {};
     connected = true;
     showError(byId("app-error"));
@@ -340,8 +356,8 @@ power.addEventListener("click", () => {
   const current = queued.on ?? sending.on ?? snapshot.on;
   change({ on: !current });
 });
-brightness.addEventListener("input", () => change({ brightness: Number(brightness.value) }, 140));
-temperature.addEventListener("input", () => change({ mode: "white", temperature: Number(temperature.value) }, 140));
+brightness.addEventListener("input", () => change({ brightness: brightness.valueAsNumber }));
+temperature.addEventListener("input", () => change({ mode: "white", temperature: temperature.valueAsNumber }));
 byId("mode-white").addEventListener("click", () => change({ mode: "white" }));
 byId("mode-color").addEventListener("click", () => change({ mode: "color" }));
 color.addEventListener("change", () => change({ mode: "color", color: color.value }));
@@ -361,7 +377,9 @@ refresh.addEventListener("click", () => {
   else void sync();
 });
 window.addEventListener("online", () => { void sync(); });
+window.addEventListener("pagehide", () => sliders.close());
 document.addEventListener("visibilitychange", () => {
+  if (document.hidden && !request && !Object.keys(queued).length) sliders.close();
   if (!document.hidden && !Object.keys(queued).length) void sync();
 });
 function pollBulb() {

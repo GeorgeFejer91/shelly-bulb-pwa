@@ -24,6 +24,7 @@ ASSETS = {
     "/": "index.html",
     "/app.js": "app.js",
     "/profiles.js": "profiles.js",
+    "/slider-stream.js": "slider-stream.js",
     "/biofeedback.js": "biofeedback.js",
     "/excitement.js": "excitement.js",
     "/ECGaming-LICENSE.txt": "ECGaming-LICENSE.txt",
@@ -59,6 +60,7 @@ class Server(ThreadingHTTPServer):
         if origin:
             self.origins.add(origin)
         self.hosts = {urlsplit(value).netloc for value in self.origins}
+        self.socket_origins = " ".join(sorted(origin.replace("http", "ws", 1) for origin in self.origins))
 
     def handle_bulb(self, method, path, body):
         if path == "/api/discovery":
@@ -103,7 +105,7 @@ class Server(ThreadingHTTPServer):
                 support = "install"
             elif not state["demo"] and not self.bulb.info[1]:
                 support = "gen1"
-            return state | {"sine": self.player.status, "streamSupport": support}
+            return state | {"sine": self.player.status, "streamSupport": support, "sliderStream": support == "ready"}
 
     def end_stream(self):
         if self.stream:
@@ -117,6 +119,7 @@ class Server(ThreadingHTTPServer):
 
 
 class Handler(BaseHTTPRequestHandler):
+    disable_nagle_algorithm = True
     def setup(self):
         super().setup()
         self.connection.settimeout(8)
@@ -131,7 +134,7 @@ class Handler(BaseHTTPRequestHandler):
         self.send_header("Cache-Control", "no-store")
         self.send_header("X-Content-Type-Options", "nosniff")
         self.send_header("Referrer-Policy", "no-referrer")
-        if self.from_pages() and urlsplit(self.path).path in {"/api/bulb", "/api/brightness", "/api/profile"}:
+        if self.from_pages() and urlsplit(self.path).path in {"/api/bulb", "/api/brightness", "/api/profile", "/api/sliders"}:
             self.send_header("Access-Control-Allow-Origin", self.server.pages_origin)
             self.send_header("Vary", "Origin")
             self.send_header("Access-Control-Allow-Methods", "GET, POST")
@@ -140,7 +143,7 @@ class Handler(BaseHTTPRequestHandler):
         self.send_header(
             "Content-Security-Policy",
             "default-src 'self'; style-src 'self' 'unsafe-inline'; frame-ancestors 'none'; "
-            "base-uri 'none'; form-action 'self'",
+            f"base-uri 'none'; form-action 'self'; connect-src 'self' {self.server.socket_origins}",
         )
         self.end_headers()
         if self.command != "HEAD":
@@ -160,10 +163,10 @@ class Handler(BaseHTTPRequestHandler):
         path = urlsplit(self.path).path
         origin = self.headers.get("Origin", "")
         local_origin = origin in self.server.origins and urlsplit(origin).netloc == host
-        if self.command == "OPTIONS" and path in {"/api/bulb", "/api/brightness", "/api/profile"} and self.from_pages():
+        if self.command == "OPTIONS" and path in {"/api/bulb", "/api/brightness", "/api/profile", "/api/sliders"} and self.from_pages():
             self.reply(b"", "text/plain", 204)
             return
-        if self.command == "GET" and path == "/api/brightness":
+        if self.command == "GET" and path in {"/api/brightness", "/api/sliders"}:
             self.protocol_version = "HTTP/1.1"
             self.close_connection = True
             if not (local_origin or self.from_pages()):
@@ -176,7 +179,7 @@ class Handler(BaseHTTPRequestHandler):
                 self.json_reply({"error": "Install requirements.txt for H10 control."}, 503)
                 return
             from brightness_stream import serve_stream
-            serve_stream(self)
+            serve_stream(self, manual=path == "/api/sliders")
             return
         if self.command in {"GET", "HEAD"} and path in ASSETS:
             asset = PUBLIC / ASSETS[path]

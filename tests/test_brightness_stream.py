@@ -93,6 +93,51 @@ class StreamTest(unittest.TestCase):
             self.assertEqual(json.loads(ws.recv(2))["type"], "error")
             self.assertEqual(self.server.bulb.read()["brightness"], 65)
 
+    def test_warm_sliders_send_one_device_write_per_target(self):
+        calls = []
+
+        def fixture(ws):
+            for payload in ws:
+                frame = json.loads(payload)
+                calls.append((frame["method"], frame["params"]))
+                state = {"output": True, "brightness": 55, "ct": 3200}
+                result = state if frame["method"].endswith("GetStatus") else None
+                ws.send(json.dumps({"id": frame["id"], "result": result}))
+
+        with serve(fixture, "127.0.0.1", 0) as mock:
+            threading.Thread(target=mock.serve_forever, daemon=True).start()
+            remote = f"ws://127.0.0.1:{mock.socket.getsockname()[1]}/rpc"
+            with patch("brightness_stream.connect", lambda url, **kw: connect(remote, **kw)):
+                with connect(self.origin.replace("http:", "ws:") + "/api/sliders", origin=self.origin) as ws:
+                    self.assertEqual(json.loads(ws.recv(2))["type"], "ready")
+                    for target in ({"brightness": 41}, {"brightness": 42}, {"temperature": 3517}):
+                        ws.send(json.dumps(target))
+                        ack = json.loads(ws.recv(2))
+                        self.assertEqual(ack["type"], "ack")
+                        self.assertLessEqual(target.items(), ack["patch"].items())
+                    self.assertEqual(calls, [
+                        ("RGBCCT.GetStatus", {"id": 0}),
+                        ("RGBCCT.Set", {"id": 0, "brightness": 41, "transition_duration": 0.5}),
+                        ("RGBCCT.Set", {"id": 0, "brightness": 42, "transition_duration": 0.5}),
+                        ("RGBCCT.Set", {"id": 0, "ct": 3517, "mode": "cct", "transition_duration": 0.5}),
+                    ])
+
+    def test_idle_slider_leaves_profile_running_and_cannot_retarget(self):
+        self.server.bulb = DemoBulb()
+        self.server.handle_bulb("POST", "/api/profile", {
+            "name": "Test", "low": 10, "high": 40, "period": 10, "cycles": 1,
+        })
+        with connect(self.origin.replace("http:", "ws:") + "/api/sliders", origin=self.origin) as ws:
+            self.assertEqual(json.loads(ws.recv(2))["type"], "ready")
+            self.assertEqual(self.server.player.status["state"], "running")
+            ws.send('{"brightness":27}')
+            self.assertEqual(json.loads(ws.recv(2))["sine"]["state"], "stopped")
+            self.assertEqual(self.server.bulb.read()["brightness"], 27)
+            self.server.handle_bulb("POST", "/api/connection", {"demo": True})
+            ws.send('{"brightness":28}')
+            self.assertEqual(json.loads(ws.recv(2))["type"], "error")
+            self.assertEqual(self.server.bulb.read()["brightness"], 65)
+
 
 if __name__ == "__main__":
     unittest.main()

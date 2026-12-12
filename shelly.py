@@ -116,6 +116,20 @@ class DemoBulb:
 
 
 class ShellyBulb:
+    def slider_params(self, patch):
+        component = self.info[1]
+        params = {"id": 0}
+        if component in {"CCT", "RGBCCT"}:
+            # Gen3 bulbs accept fades of 0.5 s or longer per command.
+            params["transition_duration"] = 0.5
+        if "brightness" in patch:
+            params["brightness"] = patch["brightness"]
+        if "temperature" in patch:
+            params["ct"] = patch["temperature"]
+            if component == "RGBCCT":
+                params["mode"] = "cct"
+        return params
+
     def set_wave_level(self, on, brightness):
         if self.info is None:
             self.identify()
@@ -267,6 +281,11 @@ class ShellyBulb:
         component = self.info[1]
         mode = patch.get("mode", state["mode"])
         if component:
+            if patch.keys() <= {"brightness", "mode", "temperature"} and (
+                "temperature" in patch or patch.keys() == {"brightness"}
+            ):
+                self.rpc(f"{component}.Set", self.slider_params(patch))
+                return self.read()
             params = {"id": 0}
             for setting in ("on", "brightness"):
                 if setting in patch:
