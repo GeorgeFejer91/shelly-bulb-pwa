@@ -21,7 +21,7 @@ python3 -m venv .venv
 
 Leave the server running while you use the app. It relays commands directly to the bulb over your local network. The app can open from its cache when the server is offline and control resumes when both the server and bulb are reachable.
 
-Drag the brightness or temperature slider to adjust the lamp as you move. Brightness maps directly to whole percentages. On a Gen3 bulb, Lamplight opens WebSocket connections in advance and sends the newest waiting position as soon as the bulb acknowledges the previous one. The Multicolor Gen3 accepts a minimum per-command fade of 0.5 seconds. Manual HTTP control also sends during the drag when streaming is unavailable.
+Drag the brightness or temperature slider to adjust the lamp as you move. Brightness maps directly to whole percentages. On a Gen3 bulb, Lamplight opens WebSocket connections in advance and sends the newest waiting position as soon as the bulb acknowledges the previous one. On the Multicolor Gen3, manual slider changes omit the optional fade so the bulb can apply each level immediately. Manual HTTP control also sends during the drag when streaming is unavailable.
 
 The connection you choose in the browser lasts while the server is running. To start the server with the real bulb selected, use:
 

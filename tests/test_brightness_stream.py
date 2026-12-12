@@ -11,7 +11,7 @@ from websockets.sync.server import serve
 
 from brightness_stream import digest
 from server import Server
-from shelly import DemoBulb, ShellyBulb
+from shelly import BulbError, DemoBulb, ShellyBulb
 
 
 class StreamTest(unittest.TestCase):
@@ -117,10 +117,30 @@ class StreamTest(unittest.TestCase):
                         self.assertLessEqual(target.items(), ack["patch"].items())
                     self.assertEqual(calls, [
                         ("RGBCCT.GetStatus", {"id": 0}),
-                        ("RGBCCT.Set", {"id": 0, "brightness": 41, "transition_duration": 0.5}),
-                        ("RGBCCT.Set", {"id": 0, "brightness": 42, "transition_duration": 0.5}),
-                        ("RGBCCT.Set", {"id": 0, "ct": 3517, "mode": "cct", "transition_duration": 0.5}),
+                        ("RGBCCT.Set", {"id": 0, "brightness": 41}),
+                        ("RGBCCT.Set", {"id": 0, "brightness": 42}),
+                        ("RGBCCT.Set", {"id": 0, "ct": 3517, "mode": "cct"}),
                     ])
+
+    def test_http_slider_writes_then_reads_back_the_reported_level(self):
+        calls = []
+
+        def rpc(method, params):
+            calls.append((method, params))
+            if method == "RGBCCT.GetStatus":
+                return {"output": True, "brightness": 42, "ct": 3200}
+
+        with patch.object(self.bulb, "rpc", rpc):
+            state = self.bulb.update({"brightness": 42})
+            self.assertEqual(state["brightness"], 42)
+            self.assertEqual(calls, [
+                ("RGBCCT.Set", {"id": 0, "brightness": 42}),
+                ("RGBCCT.GetStatus", {"id": 0}),
+            ])
+            calls.clear()
+            with self.assertRaises(BulbError):
+                self.bulb.update({"temperature": 42})
+            self.assertEqual(calls, [])
 
     def test_idle_slider_leaves_profile_running_and_cannot_retarget(self):
         self.server.bulb = DemoBulb()

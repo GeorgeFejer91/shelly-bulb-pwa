@@ -38,6 +38,15 @@ never has to replay stale lighting changes.
   during motion and reported the final 80% before pointer release. First
   input to WebSocket send was 0.3 ms in that run. This measures dispatch.
   The timing of visible light output and physical-phone latency remain open.
+- [x] Measure manual brightness latency on the Multicolor Gen3 (firmware
+  2.2.1, device login off). On 2026-12-12, Chrome 158 on the wired Linux
+  relay computer at 390 × 844 sent 30 alternating touch inputs per build.
+  Omitting the optional 500 ms fade reduced the median from native slider
+  input to the bulb's final-level notification from 589 ms to 82 ms. The
+  fastest notification arrived in 77 ms and p95 was 100 ms. The median
+  command acknowledgment took 29 ms. Across six continuous touch drags per
+  build, the median from the final input to its level notification fell from
+  625 ms to 126 ms. See the [timing procedure](VERIFICATION.md#manual-brightness-latency).
 - [x] Verify the one-shot sunrise timer on the demo relay. On 2026-12-12,
   with the browser closed, the timed demo started in RGB at 1%, reached 5%
   at 60 seconds and 18% at 90 seconds, and finished at 100% and 2750 K.

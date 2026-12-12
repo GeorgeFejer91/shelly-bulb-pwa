@@ -60,3 +60,17 @@ readback. For phone access, check the trusted HTTPS origin and installed app on
 the actual phone. Use demo results for the loopback API claim and hardware
 results for compatibility claims. Keep credentials and key material out of
 evidence.
+
+## Manual brightness latency
+
+On the same browser, relay and authorized bulb, compare builds with the slider
+WebSocket ready. Record the original lamp state and check for active profiles.
+Timestamp the native range input, WebSocket send and matching acknowledgment.
+With a separate passive Shelly RPC connection, timestamp the first status
+notification containing the requested current brightness and no active transition.
+Align browser and observer clocks by repeated round trips and record the
+smallest round trip as a bound on alignment uncertainty. Alternate levels so
+each notification corresponds to a new input. For continuous drags, use the
+last changed input and match the final level. Report the sample size, fastest,
+median and p95, and verify restoration of the original lamp state. Measuring
+visible output requires an optical sensor or a camera observing the lamp.

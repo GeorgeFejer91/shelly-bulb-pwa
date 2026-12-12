@@ -51,7 +51,7 @@ def validate_settings(address, username, password):
     return str(ip), username.strip() or "admin", password
 
 
-def validate_patch(patch, state):
+def validate_patch(patch, limits, color_supported):
     if not isinstance(patch, dict) or not patch or patch.keys() - {
         "on", "brightness", "mode", "temperature", "color"
     }:
@@ -60,8 +60,6 @@ def validate_patch(patch, state):
         raise BulbError("Power must be on or off.", 400)
     if "brightness" in patch and not integer_between(patch["brightness"], 0, 100):
         raise BulbError("Brightness must be between 0% and 100%.", 400)
-    limits = state["temperatureRange"]
-    color_supported = state["color"] is not None
     if "temperature" in patch and (
         not limits or not integer_between(patch["temperature"], *limits)
     ):
@@ -114,7 +112,8 @@ class DemoBulb:
         return dict(self.state)
 
     def update(self, patch):
-        self.state.update(validate_patch(patch, self.state))
+        validated = validate_patch(patch, self.state["temperatureRange"], self.state["color"] is not None)
+        self.state.update(validated)
         return self.read()
 
 
@@ -122,8 +121,8 @@ class ShellyBulb:
     def slider_params(self, patch):
         component = self.info[1]
         params = {"id": 0}
-        if component in {"CCT", "RGBCCT"}:
-            # Gen3 bulbs accept fades of 0.5 s or longer per command.
+        # RGBCCT.Set applies manual levels directly when its optional fade is omitted.
+        if component == "CCT":
             params["transition_duration"] = 0.5
         if "brightness" in patch:
             params["brightness"] = patch["brightness"]
@@ -279,45 +278,44 @@ class ShellyBulb:
             raise
 
     def update(self, patch):
-        state = self.read()
-        patch = validate_patch(patch, state)
-        component = self.info[1]
-        mode = patch.get("mode", state["mode"])
+        if self.info is None:
+            self.identify()
+        _, component, limits, color_supported = self.info
+        patch = validate_patch(patch, limits, color_supported)
         if component:
             if patch.keys() <= {"brightness", "mode", "temperature"} and (
                 "temperature" in patch or patch.keys() == {"brightness"}
             ):
-                self.rpc(f"{component}.Set", self.slider_params(patch))
-                return self.read()
-            params = self._rpc_settings(patch, mode)
-            if len(params) == 1:
-                return state
-            self.rpc(f"{component}.Set", params)
+                params = self.slider_params(patch)
+            else:
+                params = self._rpc_settings(patch)
+            if len(params) > 1:
+                self.rpc(f"{component}.Set", params)
             return self.read()
 
-        return self._update_gen1(patch, state, mode)
+        state = self.read()  # Gen1 uses gain in color mode and brightness in white mode.
+        return self._update_gen1(patch, state, patch.get("mode", state["mode"]))
 
     def set_daylight(self, patch, state):
         if self.info is None:
             self.identify()
-        patch = validate_patch(patch, state)
-        component = self.info[1]
-        mode = patch.get("mode", state["mode"])
+        _, component, limits, color_supported = self.info
+        patch = validate_patch(patch, limits, color_supported)
         if not component:
-            self._update_gen1(patch, state, mode)
+            self._update_gen1(patch, state, patch.get("mode", state["mode"]))
             return
-        params = self._rpc_settings(patch, mode)
+        params = self._rpc_settings(patch)
         params["transition_duration"] = 0.5
         self.rpc(f"{component}.Set", params)
 
-    def _rpc_settings(self, patch, mode):
+    def _rpc_settings(self, patch):
         component = self.info[1]
         params = {"id": 0}
         for setting in ("on", "brightness"):
             if setting in patch:
                 params[setting] = patch[setting]
         if "mode" in patch and component == "RGBCCT":
-            params["mode"] = "rgb" if mode == "color" else "cct"
+            params["mode"] = "rgb" if patch["mode"] == "color" else "cct"
         if "temperature" in patch:
             params["ct"] = patch["temperature"]
         if "color" in patch:

@@ -140,7 +140,7 @@ def serve_sliders(server, client, bulb, bulb_ws, state):
         if (not isinstance(data, str) or not isinstance(target, dict) or not target
                 or target.keys() - {"brightness", "temperature"}):
             raise BulbError("Expected a brightness or temperature slider setting.")
-        patch = validate_patch(target, state)
+        patch = validate_patch(target, state["temperatureRange"], state["color"] is not None)
         with server.lock:
             if server.bulb is not bulb:
                 raise BulbError("The selected bulb changed. Refresh the connection.")
