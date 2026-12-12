@@ -188,6 +188,10 @@ dialog::backdrop { background: #251b13a3; }
 .dialog-body h2 { font-size: 1.25rem; }
 .dialog-body p { margin-top: 8px; color: var(--muted); font-size: .93rem; }
 .dialog-body .message { color: #803716; }
+#open-bluetooth { margin-block: 12px; }
+#wifi-fields { border: 0; padding: 0; min-width: 0; }
+#wifi-fields .button { margin-top: 14px; }
+#bluetooth-status { overflow-wrap: anywhere; }
 #connection-progress:empty { margin: 0; }
 .dialog-body label { display: block; margin-top: 14px; font-size: .9rem; font-weight: 640; }
 .dialog-body input { width: 100%; min-height: 44px; margin-top: 5px; padding: 8px 11px; border: 1px solid var(--edge); border-radius: 7px; background: #fffdf8; color: var(--ink); }

@@ -81,6 +81,12 @@ On the same Wi-Fi, Chrome on Android can use the computer’s LAN address. Repla
 
 Open the Pages URL on the phone with `?relay=192.168.1.20` and choose **Find lamps**. For a nondefault port, add `&relayPort=8766` and start the relay with `--port 8766`. If Chrome blocks that request, choose **Open on Wi-Fi** or visit `http://192.168.1.20:8765/` directly for lamp discovery and control. Both links require the phone to reach that address and port through the local network and the computer's firewall. Web Bluetooth for the Polar H10 requires HTTPS on the phone. [Chrome local network access](https://developer.chrome.com/docs/modern-web-guidance/guides/security/local-network-access) · [Chrome Web Bluetooth](https://developer.chrome.com/docs/capabilities/bluetooth)
 
+#### Set up a Gen3 bulb with Bluetooth
+
+In Chrome, choose **Find lamps → Set up with Bluetooth** on the Pages app, then select your Shelly Duo Bulb Gen3 or Multicolor Bulb Gen3 in the browser chooser. If the bulb is new and its setup window has expired, power it off and back on to reopen that window. For an already configured bulb, Bluetooth RPC and pairing must be available to use the chooser. You can also find an already connected bulb using the Wi-Fi list.
+
+If prompted, enter your 2.4 GHz network name and password and choose **Join Wi-Fi**. Lamplight sends the settings directly to the chosen bulb over Bluetooth. Once it joins, Lamplight looks for that same bulb on Wi-Fi and connects through the local relay. Use the current relay from this repository on the bulb’s network and allow Chrome’s local network permission if prompted. If the bulb joins before the relay can see it, choose **Search Wi-Fi again**. [Shelly Bluetooth RPC and pairing](https://shelly-api-docs.shelly.cloud/gen2/ComponentsAndServices/BLE/) · [Shelly Wi-Fi setup](https://shelly-api-docs.shelly.cloud/gen2/ComponentsAndServices/WiFi/)
+
 ## Use from a phone
 
 Keep Lamplight running on a computer that can reach the bulb. Phone installation requires an HTTPS address that the phone trusts. If you already have HTTPS on your LAN, you can reverse proxy that origin to `http://127.0.0.1:8765`, preserve the incoming `Host`, forward WebSocket upgrades for `/api/sliders` and `/api/brightness`, and start Lamplight with `--origin https://your-local-name`.

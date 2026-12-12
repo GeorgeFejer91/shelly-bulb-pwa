@@ -52,7 +52,11 @@ def discover_bulbs(interface=None):
                 family = GEN1_MODELS[info["type"]][0]
             if family:
                 name = info.get("name")
-                return {"address": address, "name": name[:80] if isinstance(name, str) and name.strip() else family}
+                lamp = {"address": address, "name": name[:80] if isinstance(name, str) and name.strip() else family}
+                device_id = info.get("id")
+                if info.get("gen") == 3 and isinstance(device_id, str):
+                    lamp["id"] = device_id
+                return lamp
         except (BulbError, TypeError):
             pass
         return None

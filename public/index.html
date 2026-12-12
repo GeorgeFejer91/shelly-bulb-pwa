@@ -204,6 +204,7 @@
     <form id="connection-form">
       <div class="dialog-body">
         <h2 id="connection-title">Connect a Shelly bulb</h2>
+        <button id="open-bluetooth" class="button button-outline" type="button" hidden>Set up with Bluetooth</button>
         <h3 id="discovered-label" class="label">Lamps on this network</h3>
         <div id="discovered" role="group" aria-labelledby="discovered-label"></div>
         <div class="discovery-row">
@@ -229,6 +230,28 @@
         <button id="use-demo" class="button button-quiet" type="button" hidden>Use demo bulb</button>
         <button class="button button-outline" type="button" id="cancel-connect" data-close>Cancel</button>
         <button id="connect" class="button button-primary" type="submit">Connect</button>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog id="bluetooth-dialog" aria-labelledby="bluetooth-title">
+    <form id="bluetooth-form" autocomplete="off">
+      <div class="dialog-body">
+        <h2 id="bluetooth-title">Bluetooth Wi-Fi setup</h2>
+        <p id="bluetooth-status" role="status">Choose your Shelly bulb in Chrome.</p>
+        <fieldset id="wifi-fields" hidden>
+          <label for="wifi-ssid">Wi-Fi network name</label>
+          <input id="wifi-ssid" maxlength="32" required spellcheck="false" autocapitalize="none">
+          <label for="wifi-password">Wi-Fi password</label>
+          <input id="wifi-password" type="password" maxlength="64" aria-describedby="wifi-password-help">
+          <p id="wifi-password-help">Leave blank for an open network.</p>
+          <button type="submit" class="button button-primary">Join Wi-Fi</button>
+        </fieldset>
+      </div>
+      <div class="dialog-actions">
+        <button id="choose-bluetooth-bulb" type="button" class="button button-quiet">Choose bulb</button>
+        <button id="retry-wifi-handoff" type="button" class="button button-outline" hidden>Search Wi-Fi again</button>
+        <button type="button" class="button button-outline" data-close>Close</button>
       </div>
     </form>
   </dialog>

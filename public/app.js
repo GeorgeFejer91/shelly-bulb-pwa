@@ -216,8 +216,12 @@ function render() {
   }
 }
 
-async function api(path, body) {
-  const options = { cache: "no-store", signal: AbortSignal.timeout(20000) };
+async function api(path, body, signal) {
+  const timeout = AbortSignal.timeout(20000);
+  const options = {
+    cache: "no-store",
+    signal: signal ? AbortSignal.any([signal, timeout]) : timeout,
+  };
   if (pages) options.targetAddressSpace = lanRelay ? "local" : "loopback";
   if (body) {
     options.method = "POST";
@@ -228,6 +232,7 @@ async function api(path, body) {
   try {
     response = await fetch(new URL(path, relay), options);
   } catch {
+    signal?.throwIfAborted();
     if (pages) {
       if (lanRelay && !httpsRelay) {
         for (const id of ["local-app", "local-discovery"]) {
@@ -385,6 +390,14 @@ async function connectTo(body) {
     render();
     flush();
   }
+}
+
+if (pages && navigator.bluetooth) {
+  void import("./shelly-bluetooth.js").then(({ setupShellyBluetooth }) => {
+    setupShellyBluetooth({ api, connect: connectTo });
+  }).catch(() => {
+    // The Wi-Fi list remains available if the optional Bluetooth module cannot load.
+  });
 }
 
 byId("connection-form").addEventListener("submit", (event) => {

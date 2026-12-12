@@ -69,6 +69,13 @@ never has to replay stale lighting changes.
   Multicolor Gen3 and opened its slider connection. Checks covered the
   loopback, LAN HTTP, and LAN HTTPS paths. HTTPS used a test certificate.
   A physical phone and its certificate trust remain to be checked.
+- [ ] Qualify Pages Bluetooth Wi-Fi setup on a Gen3 bulb in its initial setup
+  window. Chrome 158 on Linux verified the native chooser and GATT framing
+  with an emulated bulb, including rejection and retry, the already-connected
+  path, and Wi-Fi discovery after a Bluetooth disconnect. The relay returned
+  the matching device ID for a physical Multicolor Bulb Gen3 on firmware
+  2.2.1. That bulb was already provisioned with Bluetooth RPC disabled.
+  End-to-end physical provisioning and the phone chooser remain open.
 - [ ] Qualify each affected real-bulb path on an authorized device. See the
   [hardware gate](VERIFICATION.md#physical-bulb-and-lan).
 - [ ] Replay a known sequence of H10 intervals against the demo. Check low,
