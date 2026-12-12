@@ -14,7 +14,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import urlsplit
 
-from shelly import BulbError, DemoBulb, ShellyBulb
+from shelly import BulbError, DemoBulb, LOCAL_NETWORKS, ShellyBulb
 from discovery import discover_bulbs
 from sine_profile import SinePlayer
 from sunrise_timer import SunriseTimer
@@ -43,12 +43,12 @@ ASSETS = {
     "/favicon.png": "favicon.png",
 }
 
-PAGES_WRITE_PATHS = {"/api/bulb", "/api/profile", "/api/sunrise"}
+PAGES_WRITE_PATHS = {"/api/bulb", "/api/profile", "/api/sunrise", "/api/discovery", "/api/connection"}
 PAGES_PATHS = PAGES_WRITE_PATHS | {"/api/brightness", "/api/sliders"}
 
 
 class Server(ThreadingHTTPServer):
-    def __init__(self, bind, port, bulb, origin, pages_origin=None, rise_ms=280, fall_ms=650):
+    def __init__(self, bind, port, bulb, origin, pages_origin=None, rise_ms=280, fall_ms=650, *, lan_relay=None):
         self.bulb = bulb
         self.lock = threading.Lock()
         self.player = SinePlayer(self.lock)
@@ -70,15 +70,28 @@ class Server(ThreadingHTTPServer):
         if origin:
             self.origins.add(origin)
         self.hosts = {urlsplit(value).netloc for value in self.origins}
+        self.lan_relay = lan_relay
+        self.lan_host = None
+        if lan_relay:
+            self.lan_host = str(lan_relay) if port == 80 else f"{lan_relay}:{port}"
         self.socket_origins = " ".join(sorted(origin.replace("http", "ws", 1) for origin in self.origins))
 
-    def handle_bulb(self, method, path, body):
+    def require_discovered(self, body):
+        if body.keys() != {"address"}:
+            raise BulbError("Select a discovered lamp. Set up device login in the local Lamplight window.", 400)
+        with self.discovery_lock:
+            if not any(lamp["address"] == body["address"] for lamp in self.discovered):
+                raise BulbError("Search again and select a discovered lamp.", 400)
+
+    def handle_bulb(self, method, path, body, *, from_pages=False):
         if path == "/api/discovery":
             with self.discovery_lock:
                 if time.monotonic() >= self.discovery_until:
-                    self.discovered = discover_bulbs()
+                    self.discovered = discover_bulbs(self.lan_relay)
                     self.discovery_until = time.monotonic() + 2
                 return {"bulbs": self.discovered}
+        if from_pages and path == "/api/connection":
+            self.require_discovered(body)
         with self.lock:
             if path == "/api/sunrise":
                 if method == "POST":
@@ -102,7 +115,7 @@ class Server(ThreadingHTTPServer):
                     self.player.start(self.bulb, body)
                     self.sunrise.stop_playback()
                 return self.player.status
-            elif method == "GET":
+            elif method == "GET" or (from_pages and path == "/api/connection" and self.bulb.address == body["address"]):
                 state = self.bulb.read()
             elif path == "/api/bulb":
                 self.end_stream()
@@ -190,19 +203,28 @@ class Handler(BaseHTTPRequestHandler):
 
     def handle_request(self):
         host = self.headers.get("Host", "").lower()
-        if host not in self.server.hosts:
+        path = urlsplit(self.path).path
+        pages = self.from_pages()
+        destination = ipaddress.IPv4Address(self.connection.getsockname()[0]) if self.server.lan_relay else None
+        if destination and not destination.is_loopback:
+            # The LAN listener accepts just the configured interface and Pages API.
+            peer = ipaddress.IPv4Address(self.client_address[0])
+            if (host != self.server.lan_host or destination != self.server.lan_relay or not pages
+                    or path not in PAGES_PATHS or not any(peer in network for network in LOCAL_NETWORKS)):
+                self.json_reply({"error": "Open the configured GitHub Pages app to use this relay."}, 403)
+                return
+        elif host not in self.server.hosts:
             self.json_reply({"error": "Open Lamplight at its configured address."}, 403)
             return
-        path = urlsplit(self.path).path
         origin = self.headers.get("Origin", "")
         local_origin = origin in self.server.origins and urlsplit(origin).netloc == host
-        if self.command == "OPTIONS" and path in PAGES_PATHS and self.from_pages():
+        if self.command == "OPTIONS" and path in PAGES_PATHS and pages:
             self.reply(b"", "text/plain", 204)
             return
         if self.command == "GET" and path in {"/api/brightness", "/api/sliders"}:
             self.protocol_version = "HTTP/1.1"
             self.close_connection = True
-            if not (local_origin or self.from_pages()):
+            if not (local_origin or pages):
                 self.json_reply({"error": "Brightness stream origin is not allowed."}, 403)
                 return
             if self.headers.get("Upgrade", "").lower() != "websocket":
@@ -231,7 +253,7 @@ class Handler(BaseHTTPRequestHandler):
         try:
             body = None
             if self.command == "POST":
-                if not (local_origin or (path in PAGES_WRITE_PATHS and self.from_pages())):
+                if not (local_origin or (path in PAGES_WRITE_PATHS and pages)):
                     raise BulbError("Open Lamplight directly to send commands.", 403)
                 if self.headers.get_content_type() != "application/json":
                     raise BulbError("Expected a JSON request.", 415)
@@ -245,7 +267,7 @@ class Handler(BaseHTTPRequestHandler):
                 except (ValueError, TimeoutError) as exc:
                     raise BulbError("Invalid request body.", 400) from exc
 
-            state = self.server.handle_bulb(self.command, path, body)
+            state = self.server.handle_bulb(self.command, path, body, from_pages=pages)
             self.json_reply(state)
         except BulbError as exc:
             self.json_reply({"error": str(exc)}, exc.status)
@@ -265,6 +287,7 @@ def main():
     parser.add_argument("--bind", type=ipaddress.IPv4Address, default="127.0.0.1")
     parser.add_argument("--origin", help="browser-facing HTTPS origin for phone access")
     parser.add_argument("--pages-origin", help="allow bulb control from this exact GitHub Pages HTTPS origin")
+    parser.add_argument("--lan-relay", type=ipaddress.IPv4Address, help="allow the Pages app on Wi-Fi via this computer’s local IPv4 address")
     parser.add_argument("--rise-ms", type=int, default=280, help="H10 upward fade in milliseconds")
     parser.add_argument("--fall-ms", type=int, default=650, help="H10 downward fade in milliseconds")
     parser.add_argument("--cert", type=Path, help="PEM certificate for built-in HTTPS")
@@ -295,6 +318,9 @@ def main():
         args.origin = f"https://{authority}"
     if bool(args.cert) != bool(args.key) or (args.cert and not args.origin):
         parser.error("--cert and --key require each other and --origin")
+    if args.lan_relay and (not args.pages_origin or args.origin or args.cert or not args.bind.is_loopback
+                           or not any(args.lan_relay in network for network in LOCAL_NETWORKS)):
+        parser.error("--lan-relay requires a private IPv4 address and --pages-origin alongside the default HTTP listener")
     if not args.bind.is_loopback and not args.cert:
         parser.error("Use --cert, --key and --origin to listen outside localhost.")
 
@@ -308,7 +334,9 @@ def main():
     elif args.ask_password:
         parser.error("--ask-password requires --bulb-ip")
 
-    with Server(str(args.bind), args.port, bulb, args.origin, args.pages_origin, args.rise_ms, args.fall_ms) as server:
+    bind = "0.0.0.0" if args.lan_relay else str(args.bind)
+    with Server(bind, args.port, bulb, args.origin, args.pages_origin, args.rise_ms, args.fall_ms,
+                lan_relay=args.lan_relay) as server:
         if args.cert:
             context = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
             context.load_cert_chain(args.cert, args.key)

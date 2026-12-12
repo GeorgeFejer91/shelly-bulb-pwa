@@ -29,7 +29,6 @@
         <h1 id="device-name">Shelly bulb</h1>
         <p id="device-detail">Checking connection…</p>
       </div>
-      <a id="local-app" class="button button-outline" hidden>Open local Lamplight</a>
       <button id="connection" class="button button-outline" type="button" aria-haspopup="dialog">
         <span class="icon icon-link" aria-hidden="true"></span><span id="connection-label">Connect bulb</span>
       </button>
@@ -198,15 +197,17 @@
           <span id="discovery-status" role="status"></span>
           <button type="button" id="find-lamps" class="button button-quiet">Search again</button>
         </div>
-        <label for="address">Bulb IP address</label>
-        <input id="address" name="address" inputmode="decimal" placeholder="192.168.1.42" maxlength="15" required aria-describedby="connection-error">
-        <details>
-          <summary>Device login</summary>
-          <label for="username">Username</label>
-          <input id="username" name="username" value="admin" autocomplete="username" maxlength="80">
-          <label for="password">Password</label>
-          <input id="password" name="password" type="password" autocomplete="current-password" maxlength="200">
-        </details>
+        <div id="manual-connection">
+          <label for="address">Bulb IP address</label>
+          <input id="address" name="address" inputmode="decimal" placeholder="192.168.1.42" maxlength="15" required aria-describedby="connection-error">
+          <details>
+            <summary>Device login</summary>
+            <label for="username">Username</label>
+            <input id="username" name="username" value="admin" autocomplete="username" maxlength="80">
+            <label for="password">Password</label>
+            <input id="password" name="password" type="password" autocomplete="current-password" maxlength="200">
+          </details>
+        </div>
         <p id="connection-progress" role="status"></p>
         <p id="connection-error" class="message" role="alert" hidden></p>
       </div>

@@ -63,13 +63,21 @@ H10 notifications normally arrive about once per second. Each notification can i
 
 ### Using the GitHub Pages app
 
-Every push to `main` publishes `public/` to GitHub Pages. To redeploy the current revision, run **Publish Lamplight to Pages** in GitHub Actions. The Python relay runs on the same computer as Chrome. Start it with the Pages site's exact HTTPS origin, for example:
+Open the published app in Chrome. The Python relay discovers and controls bulbs on its own local network. Run it on a computer that can reach the lamp, with the exact Pages origin enabled. [Open Lamplight on GitHub Pages](https://georgefejer91.github.io/shelly-bulb-pwa/)
 
 ```sh
 .venv/bin/python server.py --pages-origin https://georgefejer91.github.io
 ```
 
-Select your bulb in the local Lamplight window, then open the Pages app and allow Chrome’s local-network and Bluetooth permissions when prompted. The Pages app connects to loopback port 8765. For a different relay port, append `?relayPort=8766` to the Pages URL and use `--port 8766` on the relay. The grant applies to the whole named Pages origin. Bulb selection and device login stay in the local window. [Chrome local network access](https://developer.chrome.com/blog/local-network-access) · [Chrome Web Bluetooth](https://developer.chrome.com/docs/capabilities/bluetooth)
+On the relay computer, the default Pages link uses loopback port 8765. Choose **Find lamps**, allow Chrome’s network permission when prompted, select a discovered lamp, and tap **Connect**. For a protected lamp, set up **Device login** in the relay’s localhost window first. The Pages app can then control that selected lamp.
+
+On the same Wi-Fi, Chrome on Android can use the computer’s LAN address. Replace the example address with the relay computer’s LAN IPv4 address.
+
+```sh
+.venv/bin/python server.py --pages-origin https://georgefejer91.github.io --lan-relay 192.168.1.20
+```
+
+Open the Pages URL on the phone with `?relay=192.168.1.20` and choose **Find lamps**. For a nondefault port, add `&relayPort=8766` and start the relay with `--port 8766`. The HTTP relay accepts the configured Pages origin on the chosen LAN address. [Chrome local network access](https://developer.chrome.com/docs/modern-web-guidance/guides/security/local-network-access)
 
 ## Use from a phone
 
@@ -82,7 +90,7 @@ You can also serve HTTPS directly. This example uses a certificate for the compu
   --origin https://192.168.1.20:8765 --cert lamplight.pem --key lamplight-key.pem
 ```
 
-Replace the example IP with the host address on the certificate. Open that HTTPS address on the phone and select **Install app**. On iPhone, use **Share → Add to Home Screen**. Use a trusted network, since anyone who can reach the Lamplight server can control the connected bulb. [Browser installation requirements](https://developer.mozilla.org/en-US/docs/Web/Progressive_web_apps/Guides/Making_PWAs_installable)
+Replace the example IP with the host address on the certificate. Open that HTTPS address on the phone and select **Install app**. On iPhone, use **Share → Add to Home Screen**. To use the GitHub Pages app with this HTTPS relay, add `--pages-origin https://georgefejer91.github.io` to the command and open the Pages URL with `?relay=https%3A%2F%2F192.168.1.20%3A8765`. The phone must trust the relay certificate. Use a trusted network, since anyone who can reach the Lamplight server can control the connected bulb. [Browser installation requirements](https://developer.mozilla.org/en-US/docs/Web/Progressive_web_apps/Guides/Making_PWAs_installable)
 
 ## Bulb compatibility
 

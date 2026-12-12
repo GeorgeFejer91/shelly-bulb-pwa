@@ -7,9 +7,9 @@ from time import sleep
 from shelly import BulbError, GEN1_MODELS, MODEL_NAMES, ShellyBulb
 
 
-def discover_bulbs():
+def discover_bulbs(interface=None):
     try:
-        from zeroconf import IPVersion, ServiceBrowser, ServiceStateChange, Zeroconf
+        from zeroconf import InterfaceChoice, IPVersion, ServiceBrowser, ServiceStateChange, Zeroconf
     except ImportError as exc:
         raise BulbError("Install requirements.txt on the Lamplight server to enable discovery.", 503) from exc
 
@@ -26,7 +26,8 @@ def discover_bulbs():
                 services.add((service_type, name))
 
     try:
-        with Zeroconf(ip_version=IPVersion.V4Only) as mdns:
+        interfaces = [str(interface)] if interface else InterfaceChoice.All
+        with Zeroconf(interfaces=interfaces, ip_version=IPVersion.V4Only) as mdns:
             browser = ServiceBrowser(mdns, ["_shelly._tcp.local.", "_http._tcp.local."], handlers=[advertised])
             try:
                 sleep(2.5)

@@ -64,6 +64,11 @@ never has to replay stale lighting changes.
   qualification.
 - [ ] Qualify browser install, capability-specific controls, offline shell,
   and recovery on the target browser or phone. See the [browser gate](VERIFICATION.md#browser-and-installation).
+- [x] Verify Pages lamp discovery through a LAN relay on 2026-12-12. Chrome
+  158 on Linux at a 412 × 839 touch viewport found and selected an advertised
+  Multicolor Gen3 and opened its slider connection. Checks covered the
+  loopback, LAN HTTP, and LAN HTTPS paths. HTTPS used a test certificate.
+  A physical phone and its certificate trust remain to be checked.
 - [ ] Qualify each affected real-bulb path on an authorized device. See the
   [hardware gate](VERIFICATION.md#physical-bulb-and-lan).
 - [ ] Replay a known sequence of H10 intervals against the demo. Check low,
@@ -109,7 +114,7 @@ mapping-mode checks above remain open.
 | [`server.py`](../server.py) | Python standard-library server, explicit static assets, one active bulb per process, same-origin API, and optional HTTPS. `GET /api/bulb` reads current state, `POST /api/bulb` updates settings, and `POST /api/connection` selects a real or demo bulb. |
 | [`shelly.py`](../shelly.py) | Demo state, local IPv4 and setting validation, Gen1 `/light/0` and Gen2+ RPC transport via curl, and normalized capability/state fields. |
 | [`public/slider-stream.js`](../public/slider-stream.js), [`brightness_stream.py`](../brightness_stream.py) | Warm manual slider WebSockets for compatible bulbs and the demo. Writes share the bulb lock with profiles and H10. Manual HTTP remains available while connecting. |
-| [`discovery.py`](../discovery.py) | Browse local mDNS services and identify supported bulb models. The local connection dialog starts discovery and also accepts a manual address. |
+| [`discovery.py`](../discovery.py) | Browse local mDNS services and identify supported bulb models. The Pages connection dialog can select an advertised lamp. The relay-host dialog also accepts a manual address and device login. |
 | [`sine_profile.py`](../sine_profile.py), [`public/profiles.js`](../public/profiles.js) | The browser saves named profiles. The relay validates parameters, runs the timed wave and restores the bulb. Manual control, sine playback and H10 share the server’s bulb lock. |
 | [`sunrise_timer.py`](../sunrise_timer.py), [`public/sunrise.js`](../public/sunrise.js) | The browser submits the next local start time to `/api/sunrise`. The relay keeps one timer in memory and runs both scheduled sunrise and on-demand effects under its bulb lock. |
 | [`public/index.html`](../public/index.html), [`public/styles.css`](../public/styles.css), [`public/app.js`](../public/app.js) | Browser controls, capability-based rendering, command feedback, and installation UI. |
@@ -120,9 +125,11 @@ The [product README](../README.md) owns supported bulb families and setup.
 
 ## LAN and credential boundaries
 
-The server defaults to loopback. Phone use requires the browser-facing HTTPS
-origin documented in the product README. The server checks its configured host
-and write origin. Anyone who can reach the app at that address can control the
-active bulb. Treat the configured network as the access boundary. Bulb credentials
-are held in server memory and passed to curl over standard input when needed.
-Keep credentials and TLS private keys out of source, logs, and examples.
+The server defaults to loopback. The Pages app can reach a LAN relay with a
+trusted HTTPS origin or through Chrome's local network permission with an
+explicit `--lan-relay` address. That HTTP relay accepts the configured Pages
+origin on the selected interface and uses it for mDNS. The Pages app can select
+only an advertised address from the latest relay scan. Device login stays in the
+relay-host app. Credentials are held in server memory and passed to curl over
+standard input when needed. Keep credentials and TLS private keys out of source,
+logs, and examples.

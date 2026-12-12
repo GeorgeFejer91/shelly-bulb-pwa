@@ -37,14 +37,40 @@ let installPrompt;
 let bulbPoll;
 
 const pages = location.hostname.endsWith(".github.io");
-const port = Number(new URLSearchParams(location.search).get("relayPort") || 8765);
-const relay = pages ? `http://127.0.0.1:${Number.isInteger(port) && port > 0 && port <= 65535 ? port : 8765}` : location.origin;
+const params = new URLSearchParams(location.search);
+const port = Number(params.get("relayPort") || 8765);
+const relaySetting = params.get("relay") || "";
+const httpsRelay = secureRelayOrigin(relaySetting);
+const lanRelay = Boolean(httpsRelay) || privateRelayIp(relaySetting);
+const relay = pages
+  ? httpsRelay || `http://${lanRelay ? relaySetting : "127.0.0.1"}:${Number.isInteger(port) && port > 0 && port <= 65535 ? port : 8765}`
+  : location.origin;
+
+function secureRelayOrigin(value) {
+  if (!value.startsWith("https://")) return null;
+  try {
+    const url = new URL(value);
+    if (!url.username && !url.password && url.pathname === "/" && !url.search && !url.hash
+        && (privateRelayIp(url.hostname) || url.hostname.endsWith(".local"))) return url.origin;
+  } catch {
+    // An invalid relay URL falls back to the same-device relay.
+  }
+  return null;
+}
+
+function privateRelayIp(host) {
+  if (!/^(0|[1-9]\d{0,2})(\.(0|[1-9]\d{0,2})){3}$/.test(host)) return false;
+  const octets = host.split(".").map(Number);
+  const [first, second] = octets;
+  return octets.every(value => value <= 255)
+    && (first === 10 || (first === 172 && second >= 16 && second <= 31)
+      || (first === 192 && second === 168) || (first === 169 && second === 254));
+}
 const sliders = new SliderStream(relay);
 if (pages) {
-  connection.hidden = true;
-  const localLink = byId("local-app");
-  localLink.href = relay;
-  localLink.hidden = false;
+  setText(byId("connection-label"), "Find lamps");
+  byId("manual-connection").hidden = true;
+  byId("address").required = false;
 }
 const h10 = new H10Control({
   relay, render, refresh: () => { void sync(); },
@@ -130,7 +156,7 @@ function render() {
 
   setText(byId("device-name"), state.name);
   setText(byId("device-detail"), state.demo ? "Simulated Shelly bulb" : state.address);
-  setText(byId("connection-label"), state.demo ? "Connect bulb" : "Connection");
+  if (!pages) setText(byId("connection-label"), state.demo ? "Connect bulb" : "Connection");
   setText(byId("network-status"), connected
     ? (state.demo ? "Demo mode" : "Connected on local network")
     : "Connection lost");
@@ -191,6 +217,7 @@ function render() {
 
 async function api(path, body) {
   const options = { cache: "no-store", signal: AbortSignal.timeout(20000) };
+  if (pages) options.targetAddressSpace = lanRelay ? "local" : "loopback";
   if (body) {
     options.method = "POST";
     options.headers = { "Content-Type": "application/json" };
@@ -200,6 +227,7 @@ async function api(path, body) {
   try {
     response = await fetch(new URL(path, relay), options);
   } catch {
+    if (pages) throw new Error("Cannot reach the Lamplight relay. Check its address and allow local network access if prompted.");
     throw new Error("The Lamplight server is unreachable. Check that it is running and try again.");
   }
   const data = await response.json().catch(() => null);
@@ -259,9 +287,9 @@ function change(patch) {
 }
 
 connection.addEventListener("click", () => {
-  byId("address").value = snapshot?.address || "";
+  byId("address").value = pages ? "" : snapshot?.address || "";
   byId("password").value = "";
-  byId("use-demo").hidden = snapshot?.demo === true;
+  byId("use-demo").hidden = pages || snapshot?.demo === true;
   showError(byId("connection-error"));
   connectionDialog.showModal();
   void discover();
@@ -274,12 +302,15 @@ async function discover() {
   const again = byId("find-lamps");
   again.disabled = true;
   discovered.replaceChildren();
+  if (pages) byId("address").value = "";
+  markSelectedLamp();
   setText(byId("discovery-status"), "Looking for Shelly lamps…");
   try {
     const { bulbs } = await api("/api/discovery", {});
     if (generation !== discoveryRequest) return;
     const address = byId("address");
     if (bulbs.length === 1 && !address.value) address.value = bulbs[0].address;
+    if (pages && bulbs.some(bulb => bulb.address === snapshot?.address)) address.value = snapshot.address;
     for (const bulb of bulbs) {
       const button = document.createElement("button");
       button.type = "button";
@@ -289,7 +320,6 @@ async function discover() {
       const ip = document.createElement("small");
       ip.textContent = bulb.address;
       button.append(name, ip);
-      button.setAttribute("aria-pressed", String(address.value === bulb.address));
       button.addEventListener("click", () => {
         if (address.value !== bulb.address) byId("password").value = "";
         address.value = bulb.address;
@@ -297,9 +327,11 @@ async function discover() {
       });
       discovered.append(button);
     }
+    markSelectedLamp();
     setText(byId("discovery-status"), bulbs.length
       ? `${bulbs.length} ${bulbs.length === 1 ? "lamp" : "lamps"} found.`
-      : "No lamps found. You can enter the bulb’s IP address below.");
+      : pages ? "No Shelly lamps advertised on this network."
+        : "No lamps found. You can enter the bulb’s IP address below.");
   } catch (e) {
     if (generation !== discoveryRequest) return;
     setText(byId("discovery-status"), e.message);
@@ -309,9 +341,11 @@ async function discover() {
 }
 byId("find-lamps").addEventListener("click", () => { void discover(); });
 function markSelectedLamp() {
+  const address = byId("address").value;
   for (const button of discovered.children) {
-    button.setAttribute("aria-pressed", String(button.value === byId("address").value));
+    button.setAttribute("aria-pressed", String(button.value === address));
   }
+  if (pages) byId("connect").disabled = !address || connecting;
 }
 byId("address").addEventListener("input", markSelectedLamp);
 
@@ -338,6 +372,7 @@ async function connectTo(body) {
     connecting = false;
     setText(byId("connection-progress"), "");
     byId("connect").disabled = byId("use-demo").disabled = byId("cancel-connect").disabled = false;
+    if (pages) markSelectedLamp();
     render();
     flush();
   }
@@ -345,7 +380,12 @@ async function connectTo(body) {
 
 byId("connection-form").addEventListener("submit", (event) => {
   event.preventDefault();
-  void connectTo(Object.fromEntries(new FormData(event.currentTarget)));
+  if (pages) {
+    const address = byId("address").value;
+    if (address) void connectTo({ address });
+  } else {
+    void connectTo(Object.fromEntries(new FormData(event.currentTarget)));
+  }
 });
 byId("use-demo").addEventListener("click", () => { void connectTo({ demo: true }); });
 connectionDialog.addEventListener("cancel", (event) => {
