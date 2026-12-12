@@ -1,4 +1,5 @@
 import { H10Control } from "./biofeedback.js";
+import { setupLayout } from "./layout.js";
 import { setupProfiles } from "./profiles.js";
 import { SliderStream } from "./slider-stream.js";
 import { setupSunrise } from "./sunrise.js";
@@ -55,6 +56,9 @@ const h10 = new H10Control({
 const updateProfiles = setupProfiles(profileCommand);
 const sunrise = setupSunrise(api, pollBulb);
 byId("sine-control").hidden = false;
+void setupLayout(document.querySelector("main")).catch(() => {
+  // The flex rows still wrap when text measurement is unavailable.
+});
 
 async function profileCommand(body) {
   if (connecting || h10.session || Object.keys(queued).length) {

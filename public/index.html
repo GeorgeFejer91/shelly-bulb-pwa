@@ -38,7 +38,7 @@
 
     <div class="dashboard">
       <section id="preview" class="preview" aria-labelledby="preview-title" data-lit="false">
-        <div class="preview-heading">
+        <div class="preview-heading" data-fit-row>
           <h2 id="preview-title">Light preview</h2>
           <span id="preview-status" class="preview-status" role="status">Connecting</span>
         </div>
@@ -55,54 +55,102 @@
 
       <section class="controls" aria-labelledby="controls-title">
         <h2 id="controls-title">Controls</h2>
-        <div class="control power-row">
-          <div>
-            <span id="power-label" class="label">Power</span>
-            <p id="power-detail">Checking bulb…</p>
-          </div>
-          <button id="power" class="power-switch" role="switch" aria-checked="false" aria-labelledby="power-label" type="button" disabled><span aria-hidden="true"></span></button>
-        </div>
-        <div class="control">
-          <div class="control-heading">
-            <label for="brightness" class="label">Brightness</label>
-            <span id="brightness-value" class="value" aria-hidden="true">—</span>
-          </div>
-          <input id="brightness" class="range" type="range" min="0" max="100" value="65" disabled>
-          <div class="range-ends" aria-hidden="true"><span>0%</span><span>100%</span></div>
-        </div>
-        <div id="sine-control" class="control" hidden>
-          <div class="control-heading">
+        <div class="control-stack">
+          <div class="control power-row">
             <div>
-              <h3 class="label">Sine profile</h3>
-              <p id="sine-status" role="status"></p>
+              <span id="power-label" class="label">Power</span>
+              <p id="power-detail">Checking bulb…</p>
             </div>
-            <button type="button" class="button button-outline" id="edit-profile" aria-haspopup="dialog">Edit profile</button>
-            <button type="button" class="button button-primary" id="stop-profile" hidden>Stop profile</button>
+            <button id="power" class="power-switch" role="switch" aria-checked="false" aria-labelledby="power-label" type="button" disabled><span aria-hidden="true"></span></button>
           </div>
-          <p id="sine-error" role="alert" class="message" hidden></p>
+          <div class="control">
+            <div class="control-heading" data-fit-row>
+              <label for="brightness" class="label">Brightness</label>
+              <span id="brightness-value" class="value" aria-hidden="true">—</span>
+            </div>
+            <input id="brightness" class="range" type="range" min="0" max="100" value="65" disabled>
+            <div class="range-ends" aria-hidden="true"><span>0%</span><span>100%</span></div>
+          </div>
+          <div id="appearance" class="control" hidden>
+            <div id="mode" class="control-heading" hidden>
+              <span id="mode-label" class="label">Light mode</span>
+              <div class="segmented" role="group" aria-labelledby="mode-label" data-fit-row>
+                <button id="mode-white" type="button" aria-pressed="true" disabled>White</button>
+                <button id="mode-color" type="button" aria-pressed="false" disabled>Color</button>
+              </div>
+            </div>
+            <div id="white-panel" hidden>
+              <div class="control-heading" data-fit-row>
+                <label for="temperature" class="label">Temperature</label>
+                <span id="temperature-value" class="value" aria-hidden="true">—</span>
+              </div>
+              <input id="temperature" class="range range-temperature" type="range" min="2700" max="6500" value="3200" disabled>
+              <div class="range-ends" aria-hidden="true"><span>Warm</span><span>Cool</span></div>
+            </div>
+            <div id="color-panel" hidden>
+              <div class="control-heading" data-fit-row>
+                <label for="color" class="label">Color</label>
+                <span id="color-value" class="value" aria-hidden="true"></span>
+              </div>
+              <input id="color" type="color" value="#ff9163" disabled>
+            </div>
+          </div>
+          <div id="presets" class="control" hidden>
+            <div id="preset-label" class="label">Presets</div>
+            <div class="presets" role="group" aria-labelledby="preset-label" data-fit-row>
+              <button type="button" class="preset" disabled><span class="swatch" aria-hidden="true"></span><span></span></button>
+              <button type="button" class="preset" disabled><span class="swatch" aria-hidden="true"></span><span></span></button>
+              <button type="button" class="preset" disabled><span class="swatch" aria-hidden="true"></span><span></span></button>
+            </div>
+          </div>
         </div>
-        <section id="daylight-effects" class="control" aria-labelledby="daylight-title">
-          <h3 id="daylight-title" class="label">Sunrise &amp; sunset</h3>
-          <div class="sunrise-actions">
-            <button id="play-sunrise" type="button" class="button button-outline" aria-describedby="daylight-help" disabled>
-              <img src="./sunrise.svg" width="22" height="22" alt=""> <span>Sunrise</span>
-            </button>
-            <button id="play-sunset" type="button" class="button button-outline" aria-describedby="daylight-help" disabled>
-              <img src="./sunset.svg" width="22" height="22" alt=""> <span>Sunset</span>
-            </button>
+      </section>
+    </div>
+
+    <section class="automation" aria-labelledby="automation-title">
+      <h2 id="automation-title">Automation</h2>
+      <div class="automation-grid">
+        <div id="sine-control" class="automation-item" hidden>
+          <div>
+            <h3 class="label">Sine profile</h3>
+            <p id="sine-status" role="status"></p>
           </div>
-          <p id="daylight-help">Sunrise fades up for one minute, then down for one minute. Sunset plays the fade down.</p>
-          <p id="daylight-status" role="status"></p>
-          <button id="stop-daylight" type="button" class="button button-quiet" hidden>Stop effect</button>
-          <p id="daylight-error" class="message" role="alert" hidden></p>
+          <div class="automation-body">
+            <div class="automation-actions" data-fit-row>
+              <button type="button" class="button button-outline" id="edit-profile" aria-haspopup="dialog">Edit profile</button>
+              <button type="button" class="button button-primary" id="stop-profile" hidden>Stop profile</button>
+            </div>
+            <p id="sine-error" role="alert" class="message" hidden></p>
+          </div>
+        </div>
+        <section id="daylight-effects" class="automation-item" aria-labelledby="daylight-title">
+          <div>
+            <h3 id="daylight-title" class="label">Sunrise &amp; sunset</h3>
+            <p id="daylight-status" role="status"></p>
+          </div>
+          <div class="automation-body">
+            <div class="automation-actions" data-fit-row>
+              <button id="play-sunrise" type="button" class="button button-outline" aria-describedby="daylight-help" disabled>
+                <img src="./sunrise.svg" width="22" height="22" alt=""> <span>Sunrise</span>
+              </button>
+              <button id="play-sunset" type="button" class="button button-outline" aria-describedby="daylight-help" disabled>
+                <img src="./sunset.svg" width="22" height="22" alt=""> <span>Sunset</span>
+              </button>
+            </div>
+            <button id="stop-daylight" type="button" class="button button-quiet" hidden>Stop effect</button>
+            <p id="daylight-help">Sunrise fades up for one minute, then down for one minute. Sunset plays the fade down.</p>
+            <p id="daylight-error" class="message" role="alert" hidden></p>
+          </div>
         </section>
-        <div class="control">
-          <h3 class="label">Sunrise timer</h3>
-          <p id="sunrise-status" role="status">Checking timer…</p>
-          <form id="sunrise-form" aria-describedby="sunrise-help">
+        <div class="automation-item">
+          <div>
+            <h3 class="label">Sunrise timer</h3>
+            <p id="sunrise-status" role="status">Checking timer…</p>
+          </div>
+          <form id="sunrise-form" class="automation-body" aria-describedby="sunrise-help">
             <label for="sunrise-time">Start time</label>
             <input id="sunrise-time" type="time" value="08:00" required disabled>
-            <div class="sunrise-actions">
+            <div class="automation-actions" data-fit-row>
               <button id="set-sunrise" type="submit" class="button button-outline" disabled>Set timer</button>
               <button id="cancel-sunrise" type="button" class="button button-quiet" hidden>Cancel timer</button>
             </div>
@@ -110,57 +158,27 @@
             <p id="sunrise-error" class="message" role="alert" hidden></p>
           </form>
         </div>
-        <div class="control">
-          <div class="control-heading">
-            <div>
-              <h3 class="label">Polar H10</h3>
-              <p id="h10-status" role="status">Manual brightness</p>
-              <p id="h10-reading" hidden></p>
-            </div>
-            <button type="button" class="button button-outline" id="h10-toggle" disabled>Connect H10</button>
+        <div class="automation-item">
+          <div>
+            <h3 class="label">Polar H10</h3>
+            <p id="h10-status" role="status">Manual brightness</p>
+            <p id="h10-reading" hidden></p>
           </div>
-          <details class="h10-range">
-            <summary>Brightness limits</summary>
-            <div class="range-fields">
-              <label>Floor (%) <input id="h10-floor" type="number" min="0" max="100" step="1" value="0" required></label>
-              <label>Ceiling (%) <input id="h10-ceiling" type="number" min="0" max="100" step="1" value="100" required></label>
+          <div class="automation-body">
+            <div class="automation-actions" data-fit-row>
+              <button type="button" class="button button-outline" id="h10-toggle" disabled>Connect H10</button>
             </div>
-          </details>
-        </div>
-        <div id="appearance" class="control" hidden>
-          <div id="mode" class="control-heading" hidden>
-            <span id="mode-label" class="label">Light mode</span>
-            <div class="segmented" role="group" aria-labelledby="mode-label">
-              <button id="mode-white" type="button" aria-pressed="true" disabled>White</button>
-              <button id="mode-color" type="button" aria-pressed="false" disabled>Color</button>
-            </div>
-          </div>
-          <div id="white-panel" hidden>
-            <div class="control-heading">
-              <label for="temperature" class="label">Temperature</label>
-              <span id="temperature-value" class="value" aria-hidden="true">—</span>
-            </div>
-            <input id="temperature" class="range range-temperature" type="range" min="2700" max="6500" value="3200" disabled>
-            <div class="range-ends" aria-hidden="true"><span>Warm</span><span>Cool</span></div>
-          </div>
-          <div id="color-panel" hidden>
-            <div class="control-heading">
-              <label for="color" class="label">Color</label>
-              <span id="color-value" class="value" aria-hidden="true"></span>
-            </div>
-            <input id="color" type="color" value="#ff9163" disabled>
+            <details class="h10-range">
+              <summary>Brightness limits</summary>
+              <div class="range-fields">
+                <label>Floor (%) <input id="h10-floor" type="number" min="0" max="100" step="1" value="0" required></label>
+                <label>Ceiling (%) <input id="h10-ceiling" type="number" min="0" max="100" step="1" value="100" required></label>
+              </div>
+            </details>
           </div>
         </div>
-        <div id="presets" class="control" hidden>
-          <div id="preset-label" class="label">Presets</div>
-          <div class="presets" role="group" aria-labelledby="preset-label">
-            <button type="button" class="preset" disabled><span class="swatch" aria-hidden="true"></span><span></span></button>
-            <button type="button" class="preset" disabled><span class="swatch" aria-hidden="true"></span><span></span></button>
-            <button type="button" class="preset" disabled><span class="swatch" aria-hidden="true"></span><span></span></button>
-          </div>
-        </div>
-      </section>
-    </div>
+      </div>
+    </section>
 
     <footer class="footer">
       <p id="network-status" role="status">Waiting for the local server</p>

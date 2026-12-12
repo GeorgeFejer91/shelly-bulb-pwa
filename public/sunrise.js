@@ -10,40 +10,6 @@ function nextStart(value) {
   return next.getTime() / 1000;
 }
 
-async function measureButtons(actions, buttons) {
-  if (!("ResizeObserver" in window) || !Intl.Segmenter) return;
-  await document.fonts.ready;
-  const { measureNaturalWidth, prepareWithSegments } = await import("./pretext.js");
-  const widths = new Map();
-  const measure = () => {
-    const visible = buttons.filter((button) => !button.hidden);
-    const gap = parseFloat(getComputedStyle(actions).columnGap);
-    let required = gap * Math.max(0, visible.length - 1);
-    for (const button of visible) {
-      const style = getComputedStyle(button);
-      const font = `${style.fontWeight} ${style.fontSize} ${style.fontFamily}`;
-      const spacing = parseFloat(style.letterSpacing) || 0;
-      const label = button.textContent.trim();
-      const key = JSON.stringify([label, font, spacing]);
-      if (!widths.has(key)) {
-        const prepared = prepareWithSegments(label, font, { letterSpacing: spacing });
-        if (widths.size >= 16) widths.clear();
-        widths.set(key, measureNaturalWidth(prepared));
-      }
-      required += widths.get(key) + parseFloat(style.paddingLeft) + parseFloat(style.paddingRight)
-        + parseFloat(style.borderLeftWidth) + parseFloat(style.borderRightWidth);
-      const icon = button.querySelector("img");
-      if (icon) required += icon.width + parseFloat(style.columnGap);
-    }
-    actions.classList.toggle("sunrise-stacked", Math.ceil(required) + 2 > actions.clientWidth);
-  };
-  new ResizeObserver(measure).observe(actions);
-  new MutationObserver(measure).observe(actions, {
-    attributes: true, attributeFilter: ["hidden"], childList: true, subtree: true,
-  });
-  measure();
-}
-
 export function setupSunrise(api, effectChanged) {
   const form = document.getElementById("sunrise-form");
   const status = document.getElementById("sunrise-status");
@@ -61,10 +27,6 @@ export function setupSunrise(api, effectChanged) {
   let reading = false;
   let sending = false;
   let revision = 0;
-
-  void measureButtons(form.querySelector(".sunrise-actions"), [submit, cancel]).catch(() => {});
-
-  void measureButtons(daylight.querySelector(".sunrise-actions"), [sunriseButton, sunsetButton]).catch(() => {});
 
   function updateEffect(next, timedSunrise) {
     const effect = next?.effect;

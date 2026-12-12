@@ -24,6 +24,7 @@ PUBLIC = Path(__file__).with_name("public")
 ASSETS = {
     "/": "index.html",
     "/app.js": "app.js",
+    "/layout.js": "layout.js",
     "/profiles.js": "profiles.js",
     "/slider-stream.js": "slider-stream.js",
     "/sunrise.js": "sunrise.js",
