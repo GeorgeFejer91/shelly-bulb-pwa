@@ -162,11 +162,23 @@
           <div>
             <h3 class="label">Polar H10</h3>
             <p id="h10-status" role="status">Manual brightness</p>
-            <p id="h10-reading" hidden></p>
           </div>
           <div class="automation-body">
             <div class="automation-actions" data-fit-row>
               <button type="button" class="button h10-toggle" id="h10-toggle" aria-describedby="h10-status" disabled>Connect H10</button>
+            </div>
+            <div class="h10-readings" id="h10-readings" hidden>
+              <div class="h10-reading-head" data-fit-row>
+                <h4>Excitometer</h4>
+                <strong id="h10-score">Calibrating…</strong>
+              </div>
+              <p id="h10-target" hidden></p>
+              <div class="h10-reading-head" data-fit-row>
+                <h4>Live ECG</h4>
+                <strong id="h10-ecg-value">—</strong>
+              </div>
+              <canvas id="h10-ecg" role="img" aria-label="Live ECG waveform, five-second window"></canvas>
+              <p id="h10-ecg-status" role="status">Waiting for ECG data…</p>
             </div>
             <details class="h10-range">
               <summary>Brightness limits</summary>

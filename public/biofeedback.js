@@ -1,4 +1,5 @@
 import { decodePolarHeartRate, ExcitementScorer, targetBrightness } from "./excitement.js";
+import { EcgTrace, POLAR_PMD_SERVICE, subscribeEcg } from "./polar-ecg.js";
 
 const STALE_MS = 5000;
 const STALE_MESSAGE = "No fresh RR intervals. Manual brightness is available.";
@@ -15,7 +16,11 @@ export class H10Control {
     this.refresh = refresh;
     this.button = document.getElementById("h10-toggle");
     this.status = document.getElementById("h10-status");
-    this.reading = document.getElementById("h10-reading");
+    this.readings = document.getElementById("h10-readings");
+    this.score = document.getElementById("h10-score");
+    this.target = document.getElementById("h10-target");
+    this.ecg = new EcgTrace(document.getElementById("h10-ecg"), document.getElementById("h10-ecg-value"),
+      document.getElementById("h10-ecg-status"));
     this.floor = document.getElementById("h10-floor");
     this.ceiling = document.getElementById("h10-ceiling");
     for (const input of [this.floor, this.ceiling]) {
@@ -52,10 +57,14 @@ export class H10Control {
     const label = active ? "Stop H10" : "Connect H10";
     if (this.button.textContent !== label) this.button.textContent = label;
     if (this.status.textContent !== hint) this.status.textContent = hint;
-    this.reading.hidden = this.session?.score === undefined;
-    if (!this.reading.hidden) {
+    this.readings.hidden = !this.session?.connected;
+    if (!this.readings.hidden) {
       const { score, latest } = this.session;
-      this.reading.textContent = `Excitement ${score.toFixed(2)} → ${latest}% target`;
+      const value = score?.toFixed(2) ?? "Calibrating…";
+      if (this.score.textContent !== value) this.score.textContent = value;
+      const target = latest === undefined ? "" : `Brightness target ${latest}%`;
+      if (this.target.textContent !== target) this.target.textContent = target;
+      this.target.hidden = !target;
     }
     this.floor.disabled = this.ceiling.disabled = active;
   }
@@ -67,6 +76,7 @@ export class H10Control {
     clearTimeout(s.staleTimer);
     clearTimeout(s.relayTimer);
     s.events.abort();
+    this.ecg.clear();
     s.socket?.close();
     if (s.device?.gatt.connected) s.device.gatt.disconnect();
     this.message = message;
@@ -139,6 +149,7 @@ export class H10Control {
     try {
       const device = await navigator.bluetooth.requestDevice({
         filters: [{ namePrefix: "Polar H10", services: ["heart_rate"] }],
+        optionalServices: [POLAR_PMD_SERVICE],
       });
       if (s !== this.session) return;
       s.device = device;
@@ -152,10 +163,7 @@ export class H10Control {
       const service = await gatt.getPrimaryService("heart_rate");
       const measurement = await service.getCharacteristic("heart_rate_measurement");
       if (s !== this.session) return;
-      this.openRelay(s);
       this.message = "Calibrating";
-      this.render();
-      this.armStale(s);
       measurement.addEventListener("characteristicvaluechanged", ({ target }) => {
         if (!this.isFresh(s)) return;
         const { rrIntervalsMs } = decodePolarHeartRate(target.value);
@@ -170,6 +178,17 @@ export class H10Control {
         this.sendLatest(s);
       }, options);
       await measurement.startNotifications();
+      if (s !== this.session) return;
+      s.connected = true;
+      this.openRelay(s);
+      this.render();
+      if (!s.deadline) this.armStale(s);
+      const ecg = new AbortController();
+      void subscribeEcg(gatt, AbortSignal.any([s.events.signal, ecg.signal]), samples => this.ecg.push(samples))
+        .catch(() => {
+          ecg.abort();
+          if (s === this.session) this.ecg.clear("ECG unavailable. Reconnect H10 to try again.");
+        });
     } catch (error) {
       if (s === this.session) this.stop(error.name === "NotFoundError"
         ? "No H10 selected or its heart-rate service is unavailable."

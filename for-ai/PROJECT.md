@@ -91,6 +91,10 @@ For brightness biofeedback, the browser owns the HR decoder and score in
 [`public/excitement.js`](../public/excitement.js), and
 [`brightness_stream.py`](../brightness_stream.py) owns the relay.
 A score of 0.62 requests 62%. Optional limits clip the result.
+[`public/polar-ecg.js`](../public/polar-ecg.js) subscribes to Polar PMD on
+the same Bluetooth connection and keeps a five-second waveform in tab memory.
+Chrome 158 on Linux verified the connected panel with synthetic ECG and RR,
+including calibration, live values, ECG loss and recovery states, and disconnect.
 On 2026-12-12, 3,000 synthetic RR inputs matched the pinned ECGaming scorer.
 Chrome 158 on Linux, using synthetic notifications and a loopback demo relay,
 verified calibration at interval 19, coalescing, a five-second stale cutoff
