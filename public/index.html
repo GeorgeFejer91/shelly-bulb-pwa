@@ -170,15 +170,31 @@
                 <option value="brightness">Brightness</option>
                 <option value="color">Color</option>
                 <option value="both">Both</option>
+                <option value="pulse">Pulse color</option>
               </select>
             </label>
             <p id="h10-color-path" hidden>Blue at low scores, violet in the middle, amber at high scores.</p>
+            <fieldset id="h10-pulse-settings" class="h10-pulse-settings" hidden>
+              <legend class="label">Pulse color settings</legend>
+              <p>Rest for the first 30 seconds. The lamp follows pulse changes, which can have many causes.</p>
+              <div class="range-fields">
+                <label>Warmer with
+                  <select id="h10-pulse-direction" data-fit-options>
+                    <option value="faster">Faster pulse</option>
+                    <option value="slower">Slower pulse</option>
+                  </select>
+                </label>
+                <label>Full warmth (bpm)
+                  <input id="h10-pulse-range" aria-describedby="h10-status" type="number" min="3" max="40" step="1" value="15" required>
+                </label>
+              </div>
+            </fieldset>
             <div class="automation-actions" data-fit-row>
               <button type="button" class="button h10-toggle" id="h10-toggle" aria-describedby="h10-status" disabled>Connect H10</button>
             </div>
             <div class="h10-readings" id="h10-readings" hidden>
               <div class="h10-reading-head" data-fit-row>
-                <h4>Excitometer</h4>
+                <h4 id="h10-reading-label">Excitometer</h4>
                 <strong id="h10-score">Calibrating…</strong>
               </div>
               <p id="h10-target" hidden></p>

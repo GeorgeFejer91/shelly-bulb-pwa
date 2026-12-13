@@ -18,6 +18,9 @@ test("decode all complete RR fields after a wide HR and optional energy field", 
   const view = new DataView(packet.buffer, 1);
   assert.deepEqual(decodePolarHeartRate(view), { beatsPerMinute: 70, rrIntervalsMs: [1000, 500] });
   assert.deepEqual(decodePolarHeartRate([0, 72]).rrIntervalsMs, []);
+  assert.equal(decodePolarHeartRate([0x16, 72, 0, 4]).contact, true);
+  assert.equal(decodePolarHeartRate([0x14, 72, 0, 4]).contact, false);
+  assert.equal(decodePolarHeartRate([0x12, 72, 0, 4]).contact, undefined);
 });
 
 test("each score percentage is the brightness percentage, with optional clipping only at the limits", () => {

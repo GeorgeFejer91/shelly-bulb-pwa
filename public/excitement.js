@@ -30,7 +30,9 @@ export function decodePolarHeartRate(value) {
       cursor += 2;
     }
   }
-  return { beatsPerMinute, rrIntervalsMs };
+  const measurement = { beatsPerMinute, rrIntervalsMs };
+  if (flags & 0x04) measurement.contact = Boolean(flags & 0x02);
+  return measurement;
 }
 
 function rmssd(values) {

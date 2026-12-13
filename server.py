@@ -35,6 +35,7 @@ ASSETS = {
     "/biofeedback.js": "biofeedback.js",
     "/excitement.js": "excitement.js",
     "/polar-ecg.js": "polar-ecg.js",
+    "/pulse-trend.js": "pulse-trend.js",
     "/ECGaming-LICENSE.txt": "ECGaming-LICENSE.txt",
     "/styles.css": "styles.css",
     "/manifest.webmanifest": "manifest.webmanifest",

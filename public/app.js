@@ -139,7 +139,7 @@ function render() {
   const state = snapshot && { ...snapshot, ...sending, ...queued };
   const enabled = connected && !connecting;
   power.disabled = brightness.disabled = !enabled;
-  brightness.disabled ||= Boolean(h10.session && h10.session.mode !== "color");
+  brightness.disabled ||= h10.drivesBrightness;
   const waveActive = snapshot?.sine?.state === "running";
   h10.update(enabled && !waveActive, snapshot?.streamSupport, snapshot?.streamColor,
     Boolean(request || reading) || Object.keys(queued).length > 0);

@@ -20,5 +20,24 @@
   and tall viewports, long sample labels, 200% root text size with expanded
   text spacing, keyboard operation, and offline shell recovery.
 
+## D-0003 · Map signed pulse changes to hue for contextual biofeedback
+
+- Applied on 2026-12-13. Pulse color complements the existing ECGaming
+  Excitometer. The [evidence and interpretation](../README.md#pulse-color-and-sexual-arousal)
+  cover the opposite cardiac directions in active versus passive contexts
+  and the limited evidence for a monotonic relation between HRV and arousal.
+- The browser uses the median of 30 seconds of usable RR intervals as a fixed
+  session reference. During playback, a three-beat median followed by a
+  1.2-second exponential time constant limits isolated artifacts and flicker.
+  The input range of 300–2000 ms is a software gate. When the sensor reports
+  loss of skin contact, the browser discards the queued target and restarts
+  any incomplete baseline. The five-second stale cutoff applies throughout.
+  The deadband and warmth limits are reversible display parameters.
+- The color arc uses a fixed OKLCH lightness and chroma before conversion to
+  8-bit RGB. Absolute output and apparent lightness depend on the lamp's LEDs
+  and the room. Keep display testing, optical latency, and correlation with
+  subjective sexual arousal as separate qualification claims. The existing
+  relay still owns command acknowledgment and manual takeover. [W3C color model](https://www.w3.org/TR/css-color-4/#ok-lab)
+
 Record future durable decisions with the date, status, rationale, consequence,
 and any decision they supersede. Preserve earlier records when a choice changes.

@@ -12,7 +12,9 @@ resume control after the server and bulb are reachable again. In biofeedback
 mode, the latest excitement score derived from the Polar H10's beat-to-beat
 intervals should directly drive the lamp. The user can map the score to
 brightness alone or, on a color-capable bulb, to a path through its color
-space alone or to brightness and color together.
+space alone or to brightness and color together. Pulse color offers a second
+path driven by signed pulse change from a quiet personal baseline for
+contextual biofeedback.
 
 Minimize the time from an H10 measurement arriving to the first visible lamp
 response. As soon as a new score is ready, use it for the next available lamp
@@ -85,6 +87,14 @@ never has to replay stale lighting changes.
   acknowledgment verified that only the latest waiting target was sent.
   The loopback RPC fixture verified one write for the combined target and
   rejected color on a CCT-only light. Physical color playback remains open.
+- [x] Replay Pulse color in Chrome 158 on Linux against the demo relay. A quiet
+  baseline held the starting color through the first 29 seconds of accepted
+  intervals. Faster and slower pulse paths reached the warm endpoint without
+  changing power or brightness. The checks covered an isolated beat outlier,
+  contact loss during calibration and playback, the five-second stale cutoff,
+  manual takeover, keyboard operation, narrow and enlarged text layouts, and
+  offline shell recovery. Physical lamp playback and correlation with the
+  wearer's self-report remain unverified.
 - [ ] Establish a latency baseline on a real H10 and bulb. Record scoring
   warm-up separately. Once scores are flowing, report median and p95 times
   from notification receipt to the first visible light change. Timestamp
@@ -105,6 +115,9 @@ the result. Color follows a continuous blue–violet–amber path. Both sends
 brightness and RGB together via the shared Shelly RPC adapter. The
 [Homebridge RGBCCT integration](https://github.com/KevinBeckers/shelly-bulb-homebridge/blob/ca35af8b94ea797aaf0f01fd0f47dccd10d78109/src/accessory.ts#L360-L406)
 provides a reference for batching the lamp settings into a single write.
+[`public/pulse-trend.js`](../public/pulse-trend.js) supplies the signed,
+baseline-relative pulse color path. See the [mapping decision](DECISIONS.md#d-0003--map-signed-pulse-changes-to-hue-for-contextual-biofeedback)
+and the [user interpretation](../README.md#pulse-color-and-sexual-arousal).
 [`public/polar-ecg.js`](../public/polar-ecg.js) subscribes to Polar PMD on
 the same Bluetooth connection and keeps a five-second waveform in tab memory.
 Chrome 158 on Linux verified the connected panel with synthetic ECG and RR,

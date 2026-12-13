@@ -1,12 +1,15 @@
 import { decodePolarHeartRate, ExcitementScorer, targetLight } from "./excitement.js";
 import { EcgTrace, POLAR_PMD_SERVICE, subscribeEcg } from "./polar-ecg.js";
+import { PulseTrend, pulseColor } from "./pulse-trend.js";
 
 const STALE_MS = 5000;
 const STALE_MESSAGE = "No fresh RR intervals. Manual control is available.";
+const PULSE_BASELINE_MESSAGE = "Measuring your quiet baseline";
 const ACTIVE_MESSAGES = {
   brightness: "H10 controls brightness",
   color: "H10 controls color",
   both: "H10 controls color and brightness",
+  pulse: "Pulse change controls color",
 };
 
 function sameTarget(a, b) {
@@ -16,6 +19,10 @@ function sameTarget(a, b) {
 export class H10Control {
   session = null;
   message = "Manual control";
+
+  get drivesBrightness() {
+    return this.session?.mode === "brightness" || this.session?.mode === "both";
+  }
 
   constructor({ relay, onState, render, refresh }) {
     this.url = new URL("/api/brightness", relay);
@@ -27,18 +34,28 @@ export class H10Control {
     this.status = document.getElementById("h10-status");
     this.readings = document.getElementById("h10-readings");
     this.score = document.getElementById("h10-score");
+    this.readingLabel = document.getElementById("h10-reading-label");
     this.target = document.getElementById("h10-target");
     this.mode = document.getElementById("h10-mode");
     this.colorPath = document.getElementById("h10-color-path");
     this.limits = document.getElementById("h10-limits");
+    this.pulseSettings = document.getElementById("h10-pulse-settings");
+    this.pulseDirection = document.getElementById("h10-pulse-direction");
+    this.pulseRange = document.getElementById("h10-pulse-range");
     this.ecg = new EcgTrace(document.getElementById("h10-ecg"), document.getElementById("h10-ecg-value"),
       document.getElementById("h10-ecg-status"));
     this.floor = document.getElementById("h10-floor");
     this.ceiling = document.getElementById("h10-ceiling");
-    for (const input of [this.floor, this.ceiling]) {
+    for (const input of [this.floor, this.ceiling, this.pulseRange]) {
       input.addEventListener("input", () => this.render());
     }
     this.mode.addEventListener("change", () => this.render());
+    this.pulseDirection.addEventListener("change", () => {
+      const fullScale = this.pulseDirection.value === "slower" ? "5" : "15";
+      if (this.pulseRange.value === this.pulseRange.defaultValue) this.pulseRange.value = fullScale;
+      this.pulseRange.defaultValue = fullScale;
+      this.render();
+    });
     this.button.addEventListener("click", () => {
       if (this.session) this.stop("Manual control", true);
       else void this.start();
@@ -55,10 +72,13 @@ export class H10Control {
     this.mode.disabled = active || !colorSupported;
     if (!active && !colorSupported) this.mode.value = "brightness";
     const mode = this.session?.mode ?? this.mode.value;
-    this.colorPath.hidden = mode === "brightness";
-    this.limits.hidden = mode === "color";
+    const pulseMode = mode === "pulse";
+    this.pulseSettings.hidden = !pulseMode;
+    this.colorPath.hidden = mode === "brightness" || pulseMode;
+    this.limits.hidden = mode === "color" || pulseMode;
     let hint = this.message;
-    const valid = mode === "color" || (this.floor.validity.valid && this.ceiling.validity.valid
+    const valid = pulseMode ? this.pulseRange.validity.valid
+      : mode === "color" || (this.floor.validity.valid && this.ceiling.validity.valid
       && this.floor.valueAsNumber <= this.ceiling.valueAsNumber);
     if (!active) {
       if (!navigator.bluetooth || !window.isSecureContext) {
@@ -69,7 +89,8 @@ export class H10Control {
       }
       else if (support === "install") hint = "Install the local server’s H10 dependency to connect.";
       else if (support === "gen1") hint = "H10 control requires a Gen2+ light or the demo bulb.";
-      else if (!valid) hint = "Choose 0–100%, with the floor at or below the ceiling.";
+      else if (!valid) hint = pulseMode ? "Choose a whole number from 3 to 40 bpm."
+        : "Choose 0–100%, with the floor at or below the ceiling.";
     }
     this.button.disabled = !active && (!enabled || busy || support !== "ready"
       || !valid || !navigator.bluetooth || !window.isSecureContext);
@@ -78,8 +99,15 @@ export class H10Control {
     if (this.status.textContent !== hint) this.status.textContent = hint;
     this.readings.hidden = !this.session?.connected;
     if (!this.readings.hidden) {
-      const { score, latest } = this.session;
-      const value = score?.toFixed(2) ?? "Calibrating…";
+      const { score, latest, pulse } = this.session;
+      const readingLabel = pulseMode ? "Pulse change" : "Excitometer";
+      if (this.readingLabel.textContent !== readingLabel) this.readingLabel.textContent = readingLabel;
+      let value = score?.toFixed(2) ?? "Calibrating…";
+      if (pulse) {
+        const change = Math.round(pulse.changeBpm);
+        value = pulse.baselineBpm === null ? `${Math.ceil(pulse.baselineRemainingMs / 1000)} s to baseline`
+          : `${change > 0 ? "+" : ""}${change} bpm`;
+      }
       if (this.score.textContent !== value) this.score.textContent = value;
       const parts = [];
       if (latest?.brightness !== undefined) parts.push(`${latest.brightness}%`);
@@ -89,6 +117,7 @@ export class H10Control {
       this.target.hidden = !target;
     }
     this.floor.disabled = this.ceiling.disabled = active;
+    this.pulseSettings.disabled = active;
   }
 
   stop(message = "Manual control", refresh = false) {
@@ -166,10 +195,13 @@ export class H10Control {
   }
 
   async start() {
+    const mode = this.mode.value;
     const s = this.session = {
-      events: new AbortController(), scorer: new ExcitementScorer(), inFlight: null, mode: this.mode.value,
+      events: new AbortController(), inFlight: null, mode,
       floor: this.floor.valueAsNumber, ceiling: this.ceiling.valueAsNumber,
     };
+    if (mode === "pulse") s.pulse = new PulseTrend(this.pulseDirection.value, this.pulseRange.valueAsNumber);
+    else s.scorer = new ExcitementScorer();
     this.message = "Connecting to Polar H10…";
     this.render();
     try {
@@ -189,17 +221,29 @@ export class H10Control {
       const service = await gatt.getPrimaryService("heart_rate");
       const measurement = await service.getCharacteristic("heart_rate_measurement");
       if (s !== this.session) return;
-      this.message = "Calibrating";
+      this.message = s.pulse ? PULSE_BASELINE_MESSAGE : "Calibrating";
       measurement.addEventListener("characteristicvaluechanged", ({ target }) => {
         if (!this.isFresh(s)) return;
-        const { rrIntervalsMs } = decodePolarHeartRate(target.value);
-        if (!rrIntervalsMs.some((rr) => rr > 0)) return;
+        const { rrIntervalsMs, contact } = decodePolarHeartRate(target.value);
+        if (s.pulse && contact === false) {
+          s.pulse.interrupt();
+          s.latest = undefined;
+          this.message = "Check H10 strap contact";
+          this.render();
+          return;
+        }
+        const accepted = s.pulse ? s.pulse.push(rrIntervalsMs) : rrIntervalsMs.some((rr) => rr > 0);
+        if (!accepted) return;
         this.armStale(s);
-        const score = s.scorer.push(rrIntervalsMs);
-        if (score === undefined) return;
-        s.score = score;
-        s.latest = targetLight(score, s.mode, s.floor, s.ceiling);
-        this.message = ACTIVE_MESSAGES[s.mode];
+        if (s.pulse) {
+          if (s.pulse.baselineBpm !== null) s.latest = { color: pulseColor(s.pulse.level) };
+        } else {
+          const score = s.scorer.push(rrIntervalsMs);
+          if (score === undefined) return;
+          s.score = score;
+          s.latest = targetLight(score, s.mode, s.floor, s.ceiling);
+        }
+        this.message = s.latest ? ACTIVE_MESSAGES[s.mode] : PULSE_BASELINE_MESSAGE;
         this.sendLatest(s);
         this.render();
       }, options);
