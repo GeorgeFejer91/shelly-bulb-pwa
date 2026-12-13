@@ -78,10 +78,13 @@ never has to replay stale lighting changes.
   End-to-end physical provisioning and the phone chooser remain open.
 - [ ] Qualify each affected real-bulb path on an authorized device. See the
   [hardware gate](VERIFICATION.md#physical-bulb-and-lan).
-- [ ] Replay a known sequence of H10 intervals against the demo. Check low,
-  midrange, and high score mappings in each mode. Brightness-only preserves
-  the selected color, color-only preserves the brightness setting, and
-  combined mode applies both targets from the same score.
+- [x] Replay known H10 intervals against the demo in Chrome 158 on Linux.
+  Brightness, Color, and Both passed at low, midrange, and high scores.
+  Brightness preserved the selected RGB color, Color preserved brightness,
+  and Both applied the two settings from the same score. A withheld
+  acknowledgment verified that only the latest waiting target was sent.
+  The loopback RPC fixture verified one write for the combined target and
+  rejected color on a CCT-only light. Physical color playback remains open.
 - [ ] Establish a latency baseline on a real H10 and bulb. Record scoring
   warm-up separately. Once scores are flowing, report median and p95 times
   from notification receipt to the first visible light change. Timestamp
@@ -94,10 +97,14 @@ installation or offline recovery. Hardware qualification requires access to the
 affected bulb model. The project repository is [GeorgeFejer91/shelly-bulb-pwa](https://github.com/GeorgeFejer91/shelly-bulb-pwa).
 Use the [publication workflow](WORKFLOW.md#git-and-publication) for each commit.
 
-For brightness biofeedback, the browser owns the HR decoder and score in
+For H10 lamp control, the browser owns the HR decoder and score in
 [`public/excitement.js`](../public/excitement.js), and
 [`brightness_stream.py`](../brightness_stream.py) owns the relay.
-A score of 0.62 requests 62%. Optional limits clip the result.
+A score of 0.62 requests 62% when driving brightness. Optional limits clip
+the result. Color follows a continuous blue–violet–amber path. Both sends
+brightness and RGB together via the shared Shelly RPC adapter. The
+[Homebridge RGBCCT integration](https://github.com/KevinBeckers/shelly-bulb-homebridge/blob/ca35af8b94ea797aaf0f01fd0f47dccd10d78109/src/accessory.ts#L360-L406)
+provides a reference for batching the lamp settings into a single write.
 [`public/polar-ecg.js`](../public/polar-ecg.js) subscribes to Polar PMD on
 the same Bluetooth connection and keeps a five-second waveform in tab memory.
 Chrome 158 on Linux verified the connected panel with synthetic ECG and RR,

@@ -110,3 +110,20 @@ export class ExcitementScorer {
 export function targetBrightness(score, floor = 0, ceiling = 100) {
   return Math.max(floor, Math.min(ceiling, Math.round(score * 100)));
 }
+
+const COLOR_PATH = [[66, 107, 255], [175, 67, 222], [255, 154, 50]];
+
+export function targetLight(score, mode, floor, ceiling) {
+  const target = {};
+  if (mode !== "color") target.brightness = targetBrightness(score, floor, ceiling);
+  if (mode !== "brightness") {
+    const position = score * 2;
+    const index = Math.min(1, Math.floor(position));
+    const start = COLOR_PATH[index];
+    const end = COLOR_PATH[index + 1];
+    target.color = "#" + start.map((channel, i) =>
+      Math.round(channel + (end[i] - channel) * (position - index)).toString(16).padStart(2, "0"),
+    ).join("");
+  }
+  return target;
+}

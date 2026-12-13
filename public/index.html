@@ -161,9 +161,18 @@
         <div class="automation-item">
           <div>
             <h3 class="label">Polar H10</h3>
-            <p id="h10-status" role="status">Manual brightness</p>
+            <p id="h10-status" role="status">Manual control</p>
           </div>
           <div class="automation-body">
+            <label class="h10-mode" hidden>
+              Lamp response
+              <select id="h10-mode" data-fit-options>
+                <option value="brightness">Brightness</option>
+                <option value="color">Color</option>
+                <option value="both">Both</option>
+              </select>
+            </label>
+            <p id="h10-color-path" hidden>Blue at low scores, violet in the middle, amber at high scores.</p>
             <div class="automation-actions" data-fit-row>
               <button type="button" class="button h10-toggle" id="h10-toggle" aria-describedby="h10-status" disabled>Connect H10</button>
             </div>
@@ -180,7 +189,7 @@
               <canvas id="h10-ecg" role="img" aria-label="Live ECG waveform, five-second window"></canvas>
               <p id="h10-ecg-status" role="status">Waiting for ECG data…</p>
             </div>
-            <details class="h10-range">
+            <details class="h10-range" id="h10-limits">
               <summary>Brightness limits</summary>
               <div class="range-fields">
                 <label>Floor (%) <input id="h10-floor" type="number" min="0" max="100" step="1" value="0" required></label>

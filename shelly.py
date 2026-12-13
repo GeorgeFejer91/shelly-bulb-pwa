@@ -288,7 +288,7 @@ class ShellyBulb:
             ):
                 params = self.slider_params(patch)
             else:
-                params = self._rpc_settings(patch)
+                params = self.rpc_settings(patch)
             if len(params) > 1:
                 self.rpc(f"{component}.Set", params)
             return self.read()
@@ -304,11 +304,11 @@ class ShellyBulb:
         if not component:
             self._update_gen1(patch, state, patch.get("mode", state["mode"]))
             return
-        params = self._rpc_settings(patch)
+        params = self.rpc_settings(patch)
         params["transition_duration"] = 0.5
         self.rpc(f"{component}.Set", params)
 
-    def _rpc_settings(self, patch):
+    def rpc_settings(self, patch):
         component = self.info[1]
         params = {"id": 0}
         for setting in ("on", "brightness"):

@@ -139,9 +139,10 @@ function render() {
   const state = snapshot && { ...snapshot, ...sending, ...queued };
   const enabled = connected && !connecting;
   power.disabled = brightness.disabled = !enabled;
-  brightness.disabled ||= Boolean(h10.session);
+  brightness.disabled ||= Boolean(h10.session && h10.session.mode !== "color");
   const waveActive = snapshot?.sine?.state === "running";
-  h10.update(enabled && !waveActive, snapshot?.streamSupport, Boolean(request || reading) || Object.keys(queued).length > 0);
+  h10.update(enabled && !waveActive, snapshot?.streamSupport, snapshot?.streamColor,
+    Boolean(request || reading) || Object.keys(queued).length > 0);
   updateProfiles(snapshot?.sine, enabled && Boolean(snapshot?.sine) && !h10.session &&
     !Object.keys(queued).length, connecting, snapshot?.demo);
   byId("mode-white").disabled = byId("mode-color").disabled = !enabled;

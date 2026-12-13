@@ -8,15 +8,15 @@ export async function setupLayout(main) {
   await document.fonts.ready;
   const { measureNaturalWidth, prepareWithSegments } = await import("./pretext.js");
   const rows = main.querySelectorAll("[data-fit-row]");
+  const selects = main.querySelectorAll("select[data-fit-options]");
   const widths = new Map();
   const pending = new Set();
   let frame = 0;
 
-  function preferredWidth(item) {
+  function preferredWidth(item, label = item.textContent.trim()) {
     const style = getComputedStyle(item);
     const font = `${style.fontStyle} ${style.fontWeight} ${style.fontSize} ${style.fontFamily}`;
     const letterSpacing = pixels(style.letterSpacing);
-    const label = item.textContent.trim();
     const key = JSON.stringify([label, font, letterSpacing]);
     if (!widths.has(key)) {
       if (widths.size >= 64) widths.clear();
@@ -53,7 +53,12 @@ export async function setupLayout(main) {
   }
 
   const resize = new ResizeObserver((entries) => {
-    for (const { target } of entries) queue(target);
+    for (const { target } of entries) {
+      if (target.matches("select")) {
+        const width = Math.max(...[...target.options].map((option) => preferredWidth(target, option.text))) + 24;
+        target.style.setProperty("--option-width", `${Math.ceil(width)}px`);
+      } else queue(target);
+    }
   });
   const content = new MutationObserver((records) => {
     for (const { target } of records) {
@@ -69,4 +74,5 @@ export async function setupLayout(main) {
       attributes: true, attributeFilter: ["hidden"],
     });
   }
+  for (const select of selects) resize.observe(select);
 }

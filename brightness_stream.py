@@ -1,4 +1,4 @@
-"""One browser brightness stream, with one acknowledged Shelly write at a time."""
+"""Browser lamp streams with one acknowledged Shelly write at a time."""
 
 import hashlib
 import json
@@ -13,7 +13,7 @@ from websockets.server import ServerProtocol
 from websockets.sync.client import connect
 from websockets.sync.server import ServerConnection
 
-from shelly import BulbError, DemoBulb, integer_between, validate_patch
+from shelly import BulbError, DemoBulb, validate_patch
 
 
 def accept(handler):
@@ -69,7 +69,7 @@ class ShellyStream:
                     if isinstance(fields, dict):
                         if frame["method"] == "NotifyFullStatus":
                             self.light.clear()
-                        elif "brightness" in fields and "transition" not in fields:
+                        elif "transition" not in fields and fields.keys() & {"brightness", "rgb", "ct"}:
                             self.light.pop("transition", None)
                         self.light.update(fields)
                         if "output" in self.light and "brightness" in self.light:
@@ -121,7 +121,7 @@ class ShellyStream:
                 return reply.get("result", reply.get("params"))
             error = reply.get("error", {})
             if not isinstance(error, dict) or error.get("code") != 401:
-                raise BulbError("The bulb rejected the brightness stream.")
+                raise BulbError("The bulb rejected a light stream command.")
             if attempt or not self.bulb.password:
                 raise BulbError("Check the bulb login in the local Lamplight app.")
             challenge = json.loads(error["message"])
@@ -186,32 +186,32 @@ def serve_stream(handler, manual=False):
         if manual:
             serve_sliders(server, client, bulb, bulb_ws, state)
             return
-        previous = state["brightness"]
-        client.send(json.dumps({"type": "ready", "brightness": previous}))
+        client.send(json.dumps({"type": "ready", "brightness": state["brightness"]}))
         for data in client:
             target = json.loads(data)
-            if (not isinstance(data, str) or not isinstance(target, dict) or target.keys() != {"brightness"}
-                    or not integer_between(target["brightness"], 0, 100)):
-                raise BulbError("Expected one integer brightness target from 0 to 100.")
-            value = target["brightness"]
+            if (not isinstance(data, str) or not isinstance(target, dict) or not target
+                    or target.keys() - {"brightness", "color"}):
+                raise BulbError("Expected a brightness or color target.")
+            patch = validate_patch(target, state["temperatureRange"], state["color"] is not None)
             with server.lock:
                 if server.stream is not client:
                     break
-                if value != previous:
+                if any(state[key] != value for key, value in patch.items()):
                     if bulb_ws:
-                        fade = server.rise_seconds if value > previous else server.fall_seconds
+                        params = bulb.rpc_settings(patch)
+                        dimming = patch.get("brightness", state["brightness"]) < state["brightness"]
+                        fade = server.fall_seconds if dimming else server.rise_seconds
                         # The Multicolor Gen3 rejects explicit fades shorter than half a second.
-                        bulb_ws.call("Set", {
-                            "id": 0, "brightness": value, "transition_duration": max(0.5, fade),
-                        })
+                        params["transition_duration"] = max(0.5, fade)
+                        bulb_ws.call("Set", params)
                     else:
                         bulb.update(target)
-                    previous = value
-                client.send(json.dumps({"type": "ack", "brightness": value}))
+                    state.update(patch)
+                client.send(json.dumps({"type": "ack", **patch}))
     except ConnectionClosed:
         pass
     except (BulbError, TimeoutError, OSError, WebSocketException, KeyError, TypeError, ValueError) as exc:
-        message = str(exc) if isinstance(exc, BulbError) else "Brightness stream failed. Check the bulb connection."
+        message = str(exc) if isinstance(exc, BulbError) else "Light stream failed. Check the bulb connection."
         try:
             client.send(json.dumps({"type": "error", "message": message}))
         except ConnectionClosed:

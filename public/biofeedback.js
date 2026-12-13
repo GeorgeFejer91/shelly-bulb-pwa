@@ -1,12 +1,21 @@
-import { decodePolarHeartRate, ExcitementScorer, targetBrightness } from "./excitement.js";
+import { decodePolarHeartRate, ExcitementScorer, targetLight } from "./excitement.js";
 import { EcgTrace, POLAR_PMD_SERVICE, subscribeEcg } from "./polar-ecg.js";
 
 const STALE_MS = 5000;
-const STALE_MESSAGE = "No fresh RR intervals. Manual brightness is available.";
+const STALE_MESSAGE = "No fresh RR intervals. Manual control is available.";
+const ACTIVE_MESSAGES = {
+  brightness: "H10 controls brightness",
+  color: "H10 controls color",
+  both: "H10 controls color and brightness",
+};
+
+function sameTarget(a, b) {
+  return a.brightness === b?.brightness && a.color === b?.color;
+}
 
 export class H10Control {
   session = null;
-  message = "Manual brightness";
+  message = "Manual control";
 
   constructor({ relay, onState, render, refresh }) {
     this.url = new URL("/api/brightness", relay);
@@ -19,6 +28,9 @@ export class H10Control {
     this.readings = document.getElementById("h10-readings");
     this.score = document.getElementById("h10-score");
     this.target = document.getElementById("h10-target");
+    this.mode = document.getElementById("h10-mode");
+    this.colorPath = document.getElementById("h10-color-path");
+    this.limits = document.getElementById("h10-limits");
     this.ecg = new EcgTrace(document.getElementById("h10-ecg"), document.getElementById("h10-ecg-value"),
       document.getElementById("h10-ecg-status"));
     this.floor = document.getElementById("h10-floor");
@@ -26,8 +38,9 @@ export class H10Control {
     for (const input of [this.floor, this.ceiling]) {
       input.addEventListener("input", () => this.render());
     }
+    this.mode.addEventListener("change", () => this.render());
     this.button.addEventListener("click", () => {
-      if (this.session) this.stop("Manual brightness", true);
+      if (this.session) this.stop("Manual control", true);
       else void this.start();
     });
     window.addEventListener("pagehide", () => this.stop());
@@ -36,11 +49,17 @@ export class H10Control {
     });
   }
 
-  update(enabled, support, busy) {
+  update(enabled, support, colorSupported, busy) {
     const active = Boolean(this.session);
+    this.mode.parentElement.hidden = !colorSupported;
+    this.mode.disabled = active || !colorSupported;
+    if (!active && !colorSupported) this.mode.value = "brightness";
+    const mode = this.session?.mode ?? this.mode.value;
+    this.colorPath.hidden = mode === "brightness";
+    this.limits.hidden = mode === "color";
     let hint = this.message;
-    const valid = this.floor.validity.valid && this.ceiling.validity.valid
-      && this.floor.valueAsNumber <= this.ceiling.valueAsNumber;
+    const valid = mode === "color" || (this.floor.validity.valid && this.ceiling.validity.valid
+      && this.floor.valueAsNumber <= this.ceiling.valueAsNumber);
     if (!active) {
       if (!navigator.bluetooth || !window.isSecureContext) {
         hint = "Use Chrome with Web Bluetooth on HTTPS or localhost.";
@@ -62,14 +81,17 @@ export class H10Control {
       const { score, latest } = this.session;
       const value = score?.toFixed(2) ?? "Calibrating…";
       if (this.score.textContent !== value) this.score.textContent = value;
-      const target = latest === undefined ? "" : `Brightness target ${latest}%`;
+      const parts = [];
+      if (latest?.brightness !== undefined) parts.push(`${latest.brightness}%`);
+      if (latest?.color) parts.push(latest.color.toUpperCase());
+      const target = parts.length ? `Lamp target ${parts.join(" · ")}` : "";
       if (this.target.textContent !== target) this.target.textContent = target;
       this.target.hidden = !target;
     }
     this.floor.disabled = this.ceiling.disabled = active;
   }
 
-  stop(message = "Manual brightness", refresh = false) {
+  stop(message = "Manual control", refresh = false) {
     const s = this.session;
     if (!s) return;
     this.session = null;
@@ -103,11 +125,11 @@ export class H10Control {
 
   sendLatest(s) {
     if (!this.isFresh(s) || !s.ready || s.inFlight !== null || s.latest === undefined
-        || s.latest === s.acknowledged) return;
+        || sameTarget(s.latest, s.acknowledged)) return;
     s.inFlight = s.latest;
-    s.socket.send(JSON.stringify({ brightness: s.inFlight }));
+    s.socket.send(JSON.stringify(s.inFlight));
     s.relayTimer = setTimeout(() => {
-      if (s === this.session) this.stop("Bulb acknowledgment timed out. Manual brightness is available.", true);
+      if (s === this.session) this.stop("Bulb acknowledgment timed out. Manual control is available.", true);
     }, 6000);
   }
 
@@ -115,7 +137,7 @@ export class H10Control {
     const socket = s.socket = new WebSocket(this.url);
     const options = { signal: s.events.signal };
     s.relayTimer = setTimeout(() => {
-      if (s === this.session) this.stop("Local brightness relay timed out.", true);
+      if (s === this.session) this.stop("Local light relay timed out.", true);
     }, 12000);
     socket.addEventListener("message", (event) => {
       if (!this.isFresh(s)) return;
@@ -128,22 +150,26 @@ export class H10Control {
         this.stop(frame.message, true);
         return;
       }
-      if (frame.type === "ready" || (frame.type === "ack" && frame.brightness === s.inFlight)) {
+      if (frame.type === "ready" || (frame.type === "ack" && s.inFlight && sameTarget(s.inFlight, frame))) {
         clearTimeout(s.relayTimer);
+        const { type, ...patch } = frame;
         s.ready = true;
-        s.acknowledged = frame.brightness;
+        s.acknowledged = patch;
         s.inFlight = null;
-        this.onState({ brightness: frame.brightness });
         this.sendLatest(s);
+        this.onState(patch);
       }
     }, options);
     socket.addEventListener("close", (event) => this.stop(
-      event.reason || "Local brightness relay disconnected. Check Lamplight and reconnect.", true), options);
-    socket.addEventListener("error", () => this.stop("Could not reach the local brightness relay.", true), options);
+      event.reason || "Local light relay disconnected. Check Lamplight and reconnect.", true), options);
+    socket.addEventListener("error", () => this.stop("Could not reach the local light relay.", true), options);
   }
 
   async start() {
-    const s = this.session = { events: new AbortController(), scorer: new ExcitementScorer(), inFlight: null };
+    const s = this.session = {
+      events: new AbortController(), scorer: new ExcitementScorer(), inFlight: null, mode: this.mode.value,
+      floor: this.floor.valueAsNumber, ceiling: this.ceiling.valueAsNumber,
+    };
     this.message = "Connecting to Polar H10…";
     this.render();
     try {
@@ -154,7 +180,7 @@ export class H10Control {
       if (s !== this.session) return;
       s.device = device;
       const options = { signal: s.events.signal };
-      device.addEventListener("gattserverdisconnected", () => this.stop("H10 disconnected. Manual brightness is available.", true), options);
+      device.addEventListener("gattserverdisconnected", () => this.stop("H10 disconnected. Manual control is available.", true), options);
       const gatt = await device.gatt.connect();
       if (s !== this.session) {
         if (this.session?.device !== device) gatt.disconnect();
@@ -172,10 +198,10 @@ export class H10Control {
         const score = s.scorer.push(rrIntervalsMs);
         if (score === undefined) return;
         s.score = score;
-        s.latest = targetBrightness(score, this.floor.valueAsNumber, this.ceiling.valueAsNumber);
-        this.message = "H10 controls brightness";
-        this.render();
+        s.latest = targetLight(score, s.mode, s.floor, s.ceiling);
+        this.message = ACTIVE_MESSAGES[s.mode];
         this.sendLatest(s);
+        this.render();
       }, options);
       await measurement.startNotifications();
       if (s !== this.session) return;

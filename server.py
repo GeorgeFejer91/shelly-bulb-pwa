@@ -149,7 +149,10 @@ class Server(ThreadingHTTPServer):
                 support = "install"
             elif not state["demo"] and not self.bulb.info[1]:
                 support = "gen1"
-            return state | {"sine": self.player.status, "streamSupport": support, "sliderStream": support == "ready"}
+            return state | {
+                "sine": self.player.status, "streamSupport": support, "sliderStream": support == "ready",
+                "streamColor": support == "ready" and state.get("color") is not None,
+            }
 
     def prepare_sunrise(self):
         self.end_stream()

@@ -85,6 +85,65 @@ class StreamTest(unittest.TestCase):
                 ws.recv(2)
             self.assertEqual(self.server.bulb.read()["brightness"], 29)
 
+    def test_demo_mapping_modes_preserve_settings_outside_target(self):
+        self.server.bulb = DemoBulb()
+        self.server.bulb.update({"on": False})
+        http_state = self.server.handle_bulb("GET", "/api/bulb", None)
+        self.assertTrue(http_state["streamColor"])
+        with connect(self.url, origin=self.origin) as ws:
+            ws.recv(2)
+            for target, expected in (
+                ({"brightness": 24}, {"brightness": 24, "mode": "white", "color": "#ff9163"}),
+                ({"color": "#426BFF"}, {"brightness": 24, "mode": "color", "color": "#426bff"}),
+                ({"color": "#af43de", "brightness": 50}, {"brightness": 50, "mode": "color", "color": "#af43de"}),
+            ):
+                ws.send(json.dumps(target))
+                self.assertEqual(json.loads(ws.recv(2))["type"], "ack")
+                state = self.server.bulb.read()
+                self.assertEqual({key: state[key] for key in expected}, expected)
+                self.assertFalse(state["on"])
+                self.assertEqual(state["temperature"], 3200)
+
+    def test_color_targets_use_one_rpc_with_only_the_requested_settings(self):
+        for component in ("RGBCCT", "CCT"):
+            with self.subTest(component=component):
+                self.bulb.info = ("Fixture", component, (2700, 6500), component == "RGBCCT")
+                calls = []
+
+                def fixture(ws):
+                    for data in ws:
+                        frame = json.loads(data)
+                        calls.append((frame["method"], frame["params"]))
+                        status = {"output": True, "brightness": 55, "mode": "cct", "ct": 3200}
+                        result = status if frame["method"].endswith("GetStatus") else None
+                        ws.send(json.dumps({"id": frame["id"], "result": result}))
+
+                with serve(fixture, "127.0.0.1", 0) as mock:
+                    threading.Thread(target=mock.serve_forever, daemon=True).start()
+                    remote = f"ws://127.0.0.1:{mock.socket.getsockname()[1]}/rpc"
+                    with patch("brightness_stream.connect", lambda url, **kw: connect(remote, **kw)):
+                        with connect(self.url, origin=self.origin) as ws:
+                            self.assertEqual(json.loads(ws.recv(2))["type"], "state")
+                            self.assertEqual(json.loads(ws.recv(2))["type"], "ready")
+                            ws.send('{"color":"#426bff"}')
+                            if component == "CCT":
+                                self.assertEqual(json.loads(ws.recv(2))["type"], "error")
+                                self.assertEqual(calls, [("CCT.GetStatus", {"id": 0})])
+                                continue
+                            self.assertEqual(json.loads(ws.recv(2)), {
+                                "type": "ack", "color": "#426bff", "mode": "color",
+                            })
+                            ws.send('{"brightness":42,"color":"#ff9a32"}')
+                            self.assertEqual(json.loads(ws.recv(2)), {
+                                "type": "ack", "brightness": 42, "color": "#ff9a32", "mode": "color",
+                            })
+                    self.assertEqual(calls, [
+                        ("RGBCCT.GetStatus", {"id": 0}),
+                        ("RGBCCT.Set", {"id": 0, "mode": "rgb", "rgb": [66, 107, 255], "transition_duration": 0.5}),
+                        ("RGBCCT.Set", {"id": 0, "mode": "rgb", "rgb": [255, 154, 50], "brightness": 42,
+                                       "transition_duration": 0.65}),
+                    ])
+
     def test_extra_data_is_rejected(self):
         self.server.bulb = DemoBulb()
         with connect(self.url, origin=self.origin) as ws:

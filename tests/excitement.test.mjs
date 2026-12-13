@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { decodePolarHeartRate, ExcitementScorer, targetBrightness } from "../public/excitement.js";
+import { decodePolarHeartRate, ExcitementScorer, targetBrightness, targetLight } from "../public/excitement.js";
 
 test("the 19th valid interval and subsequent batches match the pinned ECGaming scorer", () => {
   const scorer = new ExcitementScorer();
@@ -25,4 +25,14 @@ test("each score percentage is the brightness percentage, with optional clipping
   assert.equal(targetBrightness(0.62, 20, 80), 62);
   assert.equal(targetBrightness(0.10, 20, 80), 20);
   assert.equal(targetBrightness(0.95, 20, 80), 80);
+});
+
+test("the three lamp modes use the same score and omit the setting they leave alone", () => {
+  for (const [score, color, brightness] of [[0, "#426bff", 20], [0.5, "#af43de", 50], [1, "#ff9a32", 80]]) {
+    assert.deepEqual(targetLight(score, "brightness", 20, 80), { brightness });
+    assert.deepEqual(targetLight(score, "color", NaN, NaN), { color });
+    assert.deepEqual(targetLight(score, "both", 20, 80), { brightness, color });
+  }
+  assert.deepEqual(targetLight(0.25, "both"), { brightness: 25, color: "#7957ef" });
+  assert.deepEqual(targetLight(0.75, "both"), { brightness: 75, color: "#d76f88" });
 });
