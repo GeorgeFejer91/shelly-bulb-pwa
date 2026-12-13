@@ -95,6 +95,12 @@ never has to replay stale lighting changes.
   manual takeover, keyboard operation, narrow and enlarged text layouts, and
   offline shell recovery. Physical lamp playback and correlation with the
   wearer's self-report remain unverified.
+- [x] Verify the Pulse color presets in Chrome 158 on Linux with synthetic
+  H10 notifications. One click started the chosen preset, a same-tab restart
+  reused the selected strap, and switching directions reused calibration and
+  sent the new target before the next notification. A delayed acknowledgment
+  preserved only the latest target. Keyboard, touch, and offline shell
+  checks passed.
 - [ ] Establish a latency baseline on a real H10 and bulb. Record scoring
   warm-up separately. Once scores are flowing, report median and p95 times
   from notification receipt to the first visible light change. Timestamp

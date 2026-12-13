@@ -35,6 +35,13 @@ test("pulse color ignores isolated beat artifacts and changes within the selecte
   fall.push(repeated(12, 1250));
   assert(fall.changeBpm < -10);
   assert.equal(fall.level, 1);
+  const measuredChange = fall.changeBpm;
+  fall.configure("faster", 15);
+  assert.equal(fall.baselineBpm, 60);
+  assert.equal(fall.changeBpm, measuredChange);
+  assert.equal(fall.level, 0);
+  fall.configure("slower", 5);
+  assert.equal(fall.level, 1);
   fall.push(repeated(12, 1000));
   assert.equal(fall.level, 0);
 });

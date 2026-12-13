@@ -16,6 +16,10 @@ export class PulseTrend {
   recent = [];
 
   constructor(direction, fullScaleBpm) {
+    this.configure(direction, fullScaleBpm);
+  }
+
+  configure(direction, fullScaleBpm) {
     this.direction = direction === "slower" ? -1 : 1;
     this.fullScaleBpm = fullScaleBpm;
   }

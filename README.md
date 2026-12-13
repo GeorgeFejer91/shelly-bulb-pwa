@@ -70,7 +70,9 @@ When a changed target is ready, Lamplight sends it immediately or holds it as th
 
 ### Pulse color and sexual arousal
 
-Choose **Pulse color** and sit quietly in the posture you plan to use for the first 30 seconds. The lamp holds its existing setting during calibration. **Warmer with** selects faster or slower pulse. The cooler end covers changes up to 1 bpm in the chosen direction. **Full warmth** defaults to 15 bpm for faster pulse and 5 bpm for slower pulse, and can be set from 3 to 40 bpm. The panel displays the signed change in bpm. These are display settings with a session-specific baseline. Lamplight sends only the computed RGB target to the relay.
+Tap **Faster pulse** or **Slower pulse** under **Polar H10** to start Pulse color. Select the strap if Chrome opens its Bluetooth chooser. Lamplight remembers the connected strap until you reload or close the tab. Sit quietly in the posture you plan to use for the first 30 seconds. The lamp holds its existing setting during calibration. Tap either preset during playback to switch directions using the current baseline.
+
+For a custom response, select **Pulse color** in **Lamp response** before connecting. **Warmer with** selects faster or slower pulse. The cooler end covers changes up to 1 bpm in the chosen direction. **Full warmth** defaults to 15 bpm for faster pulse and 5 bpm for slower pulse, and can be set from 3 to 40 bpm. Tapping a preset applies its default range. The panel displays the signed change in bpm. Lamplight sends only the computed RGB target to the relay.
 
 The H10 can track beat intervals against ECG with good agreement under studied conditions. Heart rate can rise during active sexual activity, where effort also contributes. In controlled studies, erotic audio and images have instead produced brief heart-rate slowing. The direction is worth checking in your own context. [Polar H10 validation](https://www.mdpi.com/1424-8220/22/17/6536) · [Physical-demands review](https://pmc.ncbi.nlm.nih.gov/articles/PMC8917001/) · [Gao et al., audio](https://www.mdpi.com/2076-328x/13/3/273) · [Finke et al., images and exertion](https://doi.org/10.1111/psyp.14254)
 
