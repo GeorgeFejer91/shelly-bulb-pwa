@@ -4,7 +4,7 @@ import { PulseTrend, pulseColor } from "./pulse-trend.js";
 
 const STALE_MS = 5000;
 const STALE_MESSAGE = "No fresh RR intervals. Manual control is available.";
-const PULSE_BASELINE_MESSAGE = "Measuring your quiet baseline";
+const PULSE_BASELINE_MESSAGE = "Rest while H10 measures your baseline.";
 const PULSE_WARMTH = { faster: 15, slower: 5 };
 const ACTIVE_MESSAGES = {
   brightness: "H10 controls brightness",

@@ -32,7 +32,7 @@ export async function setupLayout(main) {
 
   function fitsSideBySide(row) {
     const items = [...row.children].filter((item) => !item.hidden);
-    if (items.length < 2 || row.clientWidth === 0) return true;
+    if (!items.length || row.clientWidth === 0) return true;
     const style = getComputedStyle(row);
     const innerWidth = row.clientWidth - pixels(style.paddingLeft) - pixels(style.paddingRight);
     const rowGap = (items.length - 1) * pixels(style.columnGap);

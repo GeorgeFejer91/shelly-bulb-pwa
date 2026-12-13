@@ -107,6 +107,75 @@
       </section>
     </div>
 
+    <section class="h10-panel" aria-labelledby="h10-title">
+      <header class="h10-heading" data-fit-row>
+        <h2 id="h10-title">Polar H10</h2>
+        <p id="h10-status" role="status">Manual control</p>
+      </header>
+      <div class="h10-body">
+        <div class="h10-quick" id="h10-quick" data-fit-row role="group" aria-label="Pulse color presets" hidden>
+          <button type="button" class="button button-outline" value="faster" aria-pressed="false" disabled>Faster pulse</button>
+          <button type="button" class="button button-outline" value="slower" aria-pressed="false" disabled>Slower pulse</button>
+        </div>
+        <div class="h10-readings" id="h10-readings" hidden>
+          <div class="h10-reading-head" data-fit-row>
+            <h3 id="h10-reading-label">Excitometer</h3>
+            <strong id="h10-score">Calibrating…</strong>
+          </div>
+          <p id="h10-target" hidden></p>
+          <details class="h10-disclosure">
+            <summary>Live ECG</summary>
+            <div class="h10-ecg-body">
+              <div class="h10-reading-head" data-fit-row>
+                <p id="h10-ecg-status" role="status">Waiting for ECG data…</p>
+                <strong id="h10-ecg-value">—</strong>
+              </div>
+              <canvas id="h10-ecg" role="img" aria-label="Live ECG waveform, five-second window"></canvas>
+            </div>
+          </details>
+        </div>
+        <details class="h10-disclosure">
+          <summary>Settings</summary>
+          <div class="h10-settings">
+            <label class="h10-mode" hidden>
+              Lamp response
+              <select id="h10-mode" data-fit-options>
+                <option value="brightness">Brightness</option>
+                <option value="color">Color</option>
+                <option value="both">Both</option>
+                <option value="pulse">Pulse color</option>
+              </select>
+            </label>
+            <p id="h10-color-path" hidden>Blue at low scores, violet in the middle, amber at high scores.</p>
+            <fieldset id="h10-pulse-settings" class="h10-options" hidden>
+              <legend class="label">Pulse color</legend>
+              <div class="range-fields">
+                <label>Warmer with
+                  <select id="h10-pulse-direction" data-fit-options>
+                    <option value="faster">Faster pulse</option>
+                    <option value="slower">Slower pulse</option>
+                  </select>
+                </label>
+                <label>Full warmth (bpm)
+                  <input id="h10-pulse-range" aria-describedby="h10-status" type="number" min="3" max="40" step="1" value="15" required>
+                </label>
+              </div>
+            </fieldset>
+            <fieldset id="h10-limits" class="h10-options">
+              <legend class="label">Brightness limits</legend>
+              <div class="range-fields">
+                <label>Floor (%) <input id="h10-floor" type="number" min="0" max="100" step="1" value="0" required></label>
+                <label>Ceiling (%) <input id="h10-ceiling" type="number" min="0" max="100" step="1" value="100" required></label>
+              </div>
+            </fieldset>
+          </div>
+        </details>
+      </div>
+      <div class="h10-actions" data-fit-row>
+        <button type="button" class="button button-outline" id="h10-toggle" aria-describedby="h10-status" disabled>Connect H10</button>
+      </div>
+    </section>
+
     <section class="automation" aria-labelledby="automation-title">
       <h2 id="automation-title">Automation</h2>
       <div class="automation-grid">
@@ -157,66 +226,6 @@
             <p id="sunrise-help">Runs once for 2 minutes. Keep the Lamplight relay awake.</p>
             <p id="sunrise-error" class="message" role="alert" hidden></p>
           </form>
-        </div>
-        <div class="automation-item">
-          <div>
-            <h3 class="label">Polar H10</h3>
-            <p id="h10-status" role="status">Manual control</p>
-          </div>
-          <div class="automation-body">
-            <div class="automation-actions h10-quick" id="h10-quick" data-fit-row role="group" aria-label="Pulse color presets" hidden>
-              <button type="button" class="button button-outline" value="faster" aria-pressed="false" disabled>Faster pulse</button>
-              <button type="button" class="button button-outline" value="slower" aria-pressed="false" disabled>Slower pulse</button>
-            </div>
-            <label class="h10-mode" hidden>
-              Lamp response
-              <select id="h10-mode" data-fit-options>
-                <option value="brightness">Brightness</option>
-                <option value="color">Color</option>
-                <option value="both">Both</option>
-                <option value="pulse">Pulse color</option>
-              </select>
-            </label>
-            <p id="h10-color-path" hidden>Blue at low scores, violet in the middle, amber at high scores.</p>
-            <fieldset id="h10-pulse-settings" class="h10-pulse-settings" hidden>
-              <legend class="label">Pulse color settings</legend>
-              <p>Rest for the first 30 seconds. The lamp follows pulse changes, which can have many causes.</p>
-              <div class="range-fields">
-                <label>Warmer with
-                  <select id="h10-pulse-direction" data-fit-options>
-                    <option value="faster">Faster pulse</option>
-                    <option value="slower">Slower pulse</option>
-                  </select>
-                </label>
-                <label>Full warmth (bpm)
-                  <input id="h10-pulse-range" aria-describedby="h10-status" type="number" min="3" max="40" step="1" value="15" required>
-                </label>
-              </div>
-            </fieldset>
-            <div class="automation-actions" data-fit-row>
-              <button type="button" class="button h10-toggle" id="h10-toggle" aria-describedby="h10-status" disabled>Connect H10</button>
-            </div>
-            <div class="h10-readings" id="h10-readings" hidden>
-              <div class="h10-reading-head" data-fit-row>
-                <h4 id="h10-reading-label">Excitometer</h4>
-                <strong id="h10-score">Calibrating…</strong>
-              </div>
-              <p id="h10-target" hidden></p>
-              <div class="h10-reading-head" data-fit-row>
-                <h4>Live ECG</h4>
-                <strong id="h10-ecg-value">—</strong>
-              </div>
-              <canvas id="h10-ecg" role="img" aria-label="Live ECG waveform, five-second window"></canvas>
-              <p id="h10-ecg-status" role="status">Waiting for ECG data…</p>
-            </div>
-            <details class="h10-range" id="h10-limits">
-              <summary>Brightness limits</summary>
-              <div class="range-fields">
-                <label>Floor (%) <input id="h10-floor" type="number" min="0" max="100" step="1" value="0" required></label>
-                <label>Ceiling (%) <input id="h10-ceiling" type="number" min="0" max="100" step="1" value="100" required></label>
-              </div>
-            </details>
-          </div>
         </div>
       </div>
     </section>

@@ -101,6 +101,11 @@ never has to replay stale lighting changes.
   sent the new target before the next notification. A delayed acknowledgment
   preserved only the latest target. Keyboard, touch, and offline shell
   checks passed.
+- [x] Check the dedicated Polar H10 stretch layout in Chrome 158 on Linux
+  from 320 to 1920 CSS px, including phone landscape and 200% text. The
+  presets had even edge and peer gaps, one-click start worked with Settings
+  collapsed, and the Live ECG disclosure showed the waveform after opening.
+  The checks included long labels, keyboard focus, and offline recovery.
 - [ ] Establish a latency baseline on a real H10 and bulb. Record scoring
   warm-up separately. Once scores are flowing, report median and p95 times
   from notification receipt to the first visible light change. Timestamp
