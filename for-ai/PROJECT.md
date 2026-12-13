@@ -106,6 +106,11 @@ never has to replay stale lighting changes.
   presets had even edge and peer gaps, one-click start worked with Settings
   collapsed, and the Live ECG disclosure showed the waveform after opening.
   The checks included long labels, keyboard focus, and offline recovery.
+- [x] Verify the five illustrated mapping buttons in Chrome with a simulated
+  H10 and the loopback lamp. A single press started or switched the selected
+  mapping. Switching reused the H10 and relay connections and both ready
+  calibrations. Checks covered the selected state, delayed acknowledgments,
+  keyboard Stop, white-only capability, and SVG loading online and offline.
 - [ ] Establish a latency baseline on a real H10 and bulb. Record scoring
   warm-up separately. Once scores are flowing, report median and p95 times
   from notification receipt to the first visible light change. Timestamp

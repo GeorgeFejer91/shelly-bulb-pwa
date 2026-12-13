@@ -109,13 +109,26 @@
 
     <section class="h10-panel" aria-labelledby="h10-title">
       <header class="h10-heading" data-fit-row>
-        <h2 id="h10-title">Polar H10</h2>
+        <h2 id="h10-title" tabindex="-1">Polar H10</h2>
         <p id="h10-status" role="status">Manual control</p>
       </header>
       <div class="h10-body">
-        <div class="h10-quick" id="h10-quick" data-fit-row role="group" aria-label="Pulse color presets" hidden>
-          <button type="button" class="button button-outline" value="faster" aria-pressed="false" disabled>Faster pulse</button>
-          <button type="button" class="button button-outline" value="slower" aria-pressed="false" disabled>Slower pulse</button>
+        <div class="h10-mappings" id="h10-mappings" data-fit-row data-fit-peers role="group" aria-label="Polar H10 lamp mappings">
+          <button type="button" class="button button-outline" value="brightness" aria-pressed="false" disabled>
+            <img src="./h10-brightness.svg" alt="" width="72" height="36"><span>Brightness</span>
+          </button>
+          <button type="button" class="button button-outline" value="color" aria-pressed="false" disabled hidden>
+            <img src="./h10-color.svg" alt="" width="72" height="36"><span>Color</span>
+          </button>
+          <button type="button" class="button button-outline" value="both" aria-pressed="false" aria-label="Brightness and color" disabled hidden>
+            <img src="./h10-both.svg" alt="" width="72" height="36"><span>Both</span>
+          </button>
+          <button type="button" class="button button-outline" value="faster" aria-pressed="false" disabled hidden>
+            <img src="./h10-faster.svg" alt="" width="72" height="36"><span>Faster pulse</span>
+          </button>
+          <button type="button" class="button button-outline" value="slower" aria-pressed="false" disabled hidden>
+            <img src="./h10-slower.svg" alt="" width="72" height="36"><span>Slower pulse</span>
+          </button>
         </div>
         <div class="h10-readings" id="h10-readings" hidden>
           <div class="h10-reading-head" data-fit-row>
@@ -137,30 +150,6 @@
         <details class="h10-disclosure">
           <summary>Settings</summary>
           <div class="h10-settings">
-            <label class="h10-mode" hidden>
-              Lamp response
-              <select id="h10-mode" data-fit-options>
-                <option value="brightness">Brightness</option>
-                <option value="color">Color</option>
-                <option value="both">Both</option>
-                <option value="pulse">Pulse color</option>
-              </select>
-            </label>
-            <p id="h10-color-path" hidden>Blue at low scores, violet in the middle, amber at high scores.</p>
-            <fieldset id="h10-pulse-settings" class="h10-options" hidden>
-              <legend class="label">Pulse color</legend>
-              <div class="range-fields">
-                <label>Warmer with
-                  <select id="h10-pulse-direction" data-fit-options>
-                    <option value="faster">Faster pulse</option>
-                    <option value="slower">Slower pulse</option>
-                  </select>
-                </label>
-                <label>Full warmth (bpm)
-                  <input id="h10-pulse-range" aria-describedby="h10-status" type="number" min="3" max="40" step="1" value="15" required>
-                </label>
-              </div>
-            </fieldset>
             <fieldset id="h10-limits" class="h10-options">
               <legend class="label">Brightness limits</legend>
               <div class="range-fields">
@@ -168,11 +157,20 @@
                 <label>Ceiling (%) <input id="h10-ceiling" type="number" min="0" max="100" step="1" value="100" required></label>
               </div>
             </fieldset>
+            <fieldset id="h10-pulse-settings" class="h10-options" hidden>
+              <legend class="label">Full warmth (bpm)</legend>
+              <div class="range-fields">
+                <label>Faster pulse <input id="h10-faster-range" aria-describedby="h10-status" type="number" min="3" max="40" step="1" value="15" required></label>
+                <label>Slower pulse <input id="h10-slower-range" aria-describedby="h10-status" type="number" min="3" max="40" step="1" value="5" required></label>
+              </div>
+            </fieldset>
           </div>
         </details>
       </div>
-      <div class="h10-actions" data-fit-row>
-        <button type="button" class="button button-outline" id="h10-toggle" aria-describedby="h10-status" disabled>Connect H10</button>
+      <div class="h10-actions" data-fit-row hidden>
+        <button type="button" class="button button-outline" id="h10-stop" aria-describedby="h10-status">
+          <img src="./h10-stop.svg" alt="" width="22" height="22"> <span>Stop H10</span>
+        </button>
       </div>
     </section>
 

@@ -5,13 +5,21 @@ import { PulseTrend, pulseColor } from "./pulse-trend.js";
 const STALE_MS = 5000;
 const STALE_MESSAGE = "No fresh RR intervals. Manual control is available.";
 const PULSE_BASELINE_MESSAGE = "Rest while H10 measures your baseline.";
-const PULSE_WARMTH = { faster: 15, slower: 5 };
 const ACTIVE_MESSAGES = {
   brightness: "H10 controls brightness",
   color: "H10 controls color",
   both: "H10 controls color and brightness",
-  pulse: "Pulse change controls color",
+  faster: "Faster pulse makes the light warmer",
+  slower: "Slower pulse makes the light warmer",
 };
+
+function mapsPulse(mapping) {
+  return mapping === "faster" || mapping === "slower";
+}
+
+function mapsBrightness(mapping) {
+  return mapping === "brightness" || mapping === "both";
+}
 
 function sameTarget(a, b) {
   return a.brightness === b?.brightness && a.color === b?.color;
@@ -23,7 +31,7 @@ export class H10Control {
   message = "Manual control";
 
   get drivesBrightness() {
-    return this.session?.mode === "brightness" || this.session?.mode === "both";
+    return mapsBrightness(this.session?.mapping);
   }
 
   constructor({ relay, onState, render, refresh }) {
@@ -32,40 +40,31 @@ export class H10Control {
     this.onState = onState;
     this.render = render;
     this.refresh = refresh;
-    this.button = document.getElementById("h10-toggle");
-    this.quick = document.getElementById("h10-quick");
+    this.heading = document.getElementById("h10-title");
+    this.stopButton = document.getElementById("h10-stop");
+    this.buttons = [...document.querySelectorAll("#h10-mappings button")];
     this.status = document.getElementById("h10-status");
     this.readings = document.getElementById("h10-readings");
     this.score = document.getElementById("h10-score");
     this.readingLabel = document.getElementById("h10-reading-label");
     this.target = document.getElementById("h10-target");
-    this.mode = document.getElementById("h10-mode");
-    this.colorPath = document.getElementById("h10-color-path");
     this.limits = document.getElementById("h10-limits");
     this.pulseSettings = document.getElementById("h10-pulse-settings");
-    this.pulseDirection = document.getElementById("h10-pulse-direction");
-    this.pulseRange = document.getElementById("h10-pulse-range");
+    this.pulseRanges = {
+      faster: document.getElementById("h10-faster-range"),
+      slower: document.getElementById("h10-slower-range"),
+    };
     this.ecg = new EcgTrace(document.getElementById("h10-ecg"), document.getElementById("h10-ecg-value"),
       document.getElementById("h10-ecg-status"));
     this.floor = document.getElementById("h10-floor");
     this.ceiling = document.getElementById("h10-ceiling");
-    for (const input of [this.floor, this.ceiling, this.pulseRange]) {
+    for (const input of [this.floor, this.ceiling, ...Object.values(this.pulseRanges)]) {
       input.addEventListener("input", () => this.render());
     }
-    this.mode.addEventListener("change", () => this.render());
-    this.pulseDirection.addEventListener("change", () => {
-      const fullScale = String(PULSE_WARMTH[this.pulseDirection.value]);
-      if (this.pulseRange.value === this.pulseRange.defaultValue) this.pulseRange.value = fullScale;
-      this.pulseRange.defaultValue = fullScale;
-      this.render();
-    });
-    for (const button of this.quick.children) {
-      button.addEventListener("click", () => this.startPulsePreset(button.value));
+    for (const button of this.buttons) {
+      button.addEventListener("click", () => this.chooseMapping(button.value));
     }
-    this.button.addEventListener("click", () => {
-      if (this.session) this.stop("Manual control", true);
-      else void this.start();
-    });
+    this.stopButton.addEventListener("click", () => this.stop("Manual control", true));
     window.addEventListener("pagehide", () => this.stop());
     document.addEventListener("visibilitychange", () => {
       if (!document.hidden && this.session) this.isFresh(this.session);
@@ -73,19 +72,14 @@ export class H10Control {
   }
 
   update(enabled, support, colorSupported, busy) {
-    const active = Boolean(this.session);
-    this.mode.parentElement.hidden = !colorSupported;
-    this.mode.disabled = active || !colorSupported;
-    if (!active && !colorSupported) this.mode.value = "brightness";
-    const mode = this.session?.mode ?? this.mode.value;
-    const pulseMode = mode === "pulse";
-    this.pulseSettings.hidden = !pulseMode;
-    this.colorPath.hidden = mode === "brightness" || pulseMode;
-    this.limits.hidden = mode === "color" || pulseMode;
+    const s = this.session;
+    const active = Boolean(s);
+    const pulseMode = mapsPulse(s?.mapping);
+    this.pulseSettings.hidden = !colorSupported;
+    this.stopButton.parentElement.hidden = !active;
     let hint = this.message;
-    const valid = pulseMode ? this.pulseRange.validity.valid
-      : mode === "color" || (this.floor.validity.valid && this.ceiling.validity.valid
-      && this.floor.valueAsNumber <= this.ceiling.valueAsNumber);
+    const validLimits = this.floor.validity.valid && this.ceiling.validity.valid
+      && this.floor.valueAsNumber <= this.ceiling.valueAsNumber;
     if (!active) {
       if (!navigator.bluetooth || !window.isSecureContext) {
         hint = "Use Chrome with Web Bluetooth on HTTPS or localhost.";
@@ -95,28 +89,28 @@ export class H10Control {
       }
       else if (support === "install") hint = "Install the local server’s H10 dependency to connect.";
       else if (support === "gen1") hint = "H10 control requires a Gen2+ light or the demo bulb.";
-      else if (!valid) hint = pulseMode ? "Choose a whole number from 3 to 40 bpm."
-        : "Choose 0–100%, with the floor at or below the ceiling.";
+      else if (!validLimits) hint = "Choose 0–100%, with the floor at or below the ceiling.";
+      else if (colorSupported && Object.values(this.pulseRanges).some(input => !input.validity.valid)) {
+        hint = "Choose a whole number from 3 to 40 bpm for full warmth.";
+      }
     }
     const unavailable = !enabled || busy || support !== "ready" || !navigator.bluetooth || !window.isSecureContext;
-    this.button.disabled = !active && (unavailable || !valid);
-    this.quick.hidden = !colorSupported;
-    for (const button of this.quick.children) {
-      button.disabled = !colorSupported || (!active && unavailable);
-      const pressed = String(active && pulseMode && button.value === this.pulseDirection.value
-        && this.pulseRange.valueAsNumber === PULSE_WARMTH[button.value]);
+    for (const button of this.buttons) {
+      const { value } = button;
+      const valid = mapsBrightness(value) ? validLimits : this.pulseRanges[value]?.validity.valid ?? true;
+      button.hidden = value !== "brightness" && !colorSupported;
+      button.disabled = button.hidden || !valid || (!active && unavailable);
+      const pressed = String(s?.mapping === value);
       if (button.getAttribute("aria-pressed") !== pressed) button.setAttribute("aria-pressed", pressed);
     }
-    const label = active ? "Stop H10" : "Connect H10";
-    if (this.button.textContent !== label) this.button.textContent = label;
     if (this.status.textContent !== hint) this.status.textContent = hint;
-    this.readings.hidden = !this.session?.connected;
+    this.readings.hidden = !s?.connected;
     if (!this.readings.hidden) {
-      const { score, latest, pulse } = this.session;
+      const { score, latest, pulse } = s;
       const readingLabel = pulseMode ? "Pulse change" : "Excitometer";
       if (this.readingLabel.textContent !== readingLabel) this.readingLabel.textContent = readingLabel;
       let value = score?.toFixed(2) ?? "Calibrating…";
-      if (pulse) {
+      if (pulseMode) {
         const change = Math.round(pulse.changeBpm);
         value = pulse.baselineBpm === null ? `${Math.ceil(pulse.baselineRemainingMs / 1000)} s to baseline`
           : `${change > 0 ? "+" : ""}${change} bpm`;
@@ -129,33 +123,44 @@ export class H10Control {
       if (this.target.textContent !== target) this.target.textContent = target;
       this.target.hidden = !target;
     }
-    this.floor.disabled = this.ceiling.disabled = active;
+    this.limits.disabled = active;
     this.pulseSettings.disabled = active;
   }
 
-  startPulsePreset(direction) {
+  chooseMapping(mapping) {
     const s = this.session;
-    if (s && !this.isFresh(s)) return;
-    const fullScale = PULSE_WARMTH[direction];
-    this.mode.value = "pulse";
-    this.pulseDirection.value = direction;
-    this.pulseRange.defaultValue = this.pulseRange.value = String(fullScale);
     if (!s) {
-      void this.start({ reuseDevice: true });
+      void this.start(mapping);
       return;
     }
+    if (!this.isFresh(s) || s.mapping === mapping) return;
+    this.selectMapping(s, mapping);
+    this.updateTarget(s);
+  }
 
-    if (s.pulse) {
-      s.pulse.configure(direction, fullScale);
-      if (s.latest) {
-        s.latest = { color: pulseColor(s.pulse.level) };
-        this.sendLatest(s);
-      }
-    } else {
-      s.mode = "pulse";
-      s.pulse = new PulseTrend(direction, fullScale);
-      s.latest = undefined;
-      if (s.connected) this.message = PULSE_BASELINE_MESSAGE;
+  selectMapping(s, mapping) {
+    s.mapping = mapping;
+    if (mapsPulse(mapping)) {
+      const fullScale = this.pulseRanges[mapping].valueAsNumber;
+      if (s.pulse) s.pulse.configure(mapping, fullScale);
+      else s.pulse = new PulseTrend(mapping, fullScale);
+    } else if (s.pulse?.baselineBpm === null) {
+      s.pulse = null;
+    }
+  }
+
+  updateTarget(s) {
+    s.latest = undefined;
+    if (s.connected) {
+      if (s.contact === false) this.message = "Check H10 strap contact";
+      else if (mapsPulse(s.mapping)) {
+        if (s.pulse.baselineBpm === null) this.message = PULSE_BASELINE_MESSAGE;
+        else if (performance.now() - s.pulseAt < STALE_MS) s.latest = { color: pulseColor(s.pulse.level) };
+        else this.message = "Waiting for usable beat intervals";
+      } else if (s.score === undefined) this.message = "Calibrating";
+      else s.latest = targetLight(s.score, s.mapping, s.floor, s.ceiling);
+      if (s.latest) this.message = ACTIVE_MESSAGES[s.mapping];
+      this.sendLatest(s);
     }
     this.render();
   }
@@ -163,6 +168,7 @@ export class H10Control {
   stop(message = "Manual control", refresh = false) {
     const s = this.session;
     if (!s) return;
+    const focused = document.activeElement;
     this.session = null;
     clearTimeout(s.staleTimer);
     clearTimeout(s.relayTimer);
@@ -172,6 +178,7 @@ export class H10Control {
     if (s.device?.gatt.connected) s.device.gatt.disconnect();
     this.message = message;
     this.render();
+    if (focused === this.stopButton || this.readings.contains(focused)) this.heading.focus();
     if (refresh) this.refresh();
   }
 
@@ -234,17 +241,15 @@ export class H10Control {
     socket.addEventListener("error", () => this.stop("Could not reach the local light relay.", true), options);
   }
 
-  async start({ reuseDevice = false } = {}) {
-    const mode = this.mode.value;
+  async start(mapping) {
     const s = this.session = {
-      events: new AbortController(), inFlight: null, mode,
+      events: new AbortController(), inFlight: null, scorer: new ExcitementScorer(), pulseAt: -Infinity,
       floor: this.floor.valueAsNumber, ceiling: this.ceiling.valueAsNumber,
     };
-    if (mode === "pulse") s.pulse = new PulseTrend(this.pulseDirection.value, this.pulseRange.valueAsNumber);
-    else s.scorer = new ExcitementScorer();
+    this.selectMapping(s, mapping);
     this.message = "Connecting to Polar H10…";
     this.render();
-    const remembered = reuseDevice ? this.lastDevice : null;
+    const remembered = this.lastDevice;
     try {
       const device = remembered ?? await navigator.bluetooth.requestDevice({
         filters: [{ namePrefix: "Polar H10", services: ["heart_rate"] }],
@@ -262,39 +267,31 @@ export class H10Control {
       const service = await gatt.getPrimaryService("heart_rate");
       const measurement = await service.getCharacteristic("heart_rate_measurement");
       if (s !== this.session) return;
-      this.message = s.pulse ? PULSE_BASELINE_MESSAGE : "Calibrating";
       measurement.addEventListener("characteristicvaluechanged", ({ target }) => {
         if (!this.isFresh(s)) return;
         const { rrIntervalsMs, contact } = decodePolarHeartRate(target.value);
-        if (s.pulse && contact === false) {
-          s.pulse.interrupt();
-          s.latest = undefined;
-          this.message = "Check H10 strap contact";
-          this.render();
+        s.contact = contact;
+        if (contact === false) {
+          s.pulse?.interrupt();
+          s.pulseAt = -Infinity;
+          this.updateTarget(s);
           return;
         }
-        const accepted = s.pulse ? s.pulse.push(rrIntervalsMs) : rrIntervalsMs.some((rr) => rr > 0);
-        if (!accepted) return;
+        if (!rrIntervalsMs.some(rr => rr > 0)) return;
+        s.score = s.scorer.push(rrIntervalsMs) ?? s.score;
+        const pulseAccepted = s.pulse?.push(rrIntervalsMs);
+        if (pulseAccepted) s.pulseAt = performance.now();
+        if (mapsPulse(s.mapping) && !pulseAccepted) return;
         this.armStale(s);
-        if (s.pulse) {
-          if (s.pulse.baselineBpm !== null) s.latest = { color: pulseColor(s.pulse.level) };
-        } else {
-          const score = s.scorer.push(rrIntervalsMs);
-          if (score === undefined) return;
-          s.score = score;
-          s.latest = targetLight(score, s.mode, s.floor, s.ceiling);
-        }
-        this.message = s.latest ? ACTIVE_MESSAGES[s.mode] : PULSE_BASELINE_MESSAGE;
-        this.sendLatest(s);
-        this.render();
+        this.updateTarget(s);
       }, options);
       await measurement.startNotifications();
       if (s !== this.session) return;
       this.lastDevice = device;
       s.connected = true;
       this.openRelay(s);
-      this.render();
       if (!s.deadline) this.armStale(s);
+      this.updateTarget(s);
       const ecg = new AbortController();
       void subscribeEcg(gatt, AbortSignal.any([s.events.signal, ecg.signal]), samples => this.ecg.push(samples))
         .catch(() => {
