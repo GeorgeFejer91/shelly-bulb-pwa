@@ -1,6 +1,13 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 72 36" fill="none" stroke-linecap="round" stroke-linejoin="round" stroke-width="2">
-  <path d="M4 28h5l3-4 4 1 5-7 4 1 4-5m-6 1 6-1-1 6" stroke="#685e52"/>
-  <path d="M33 20h9m-3-3 3 3-3 3" stroke="#685e52"/>
-  <path d="M51 25c0-4-4-5-4-10a9 9 0 0 1 18 0c0 5-4 6-4 10z" fill="#ec9b76" stroke="#874a1d"/>
-  <path d="M52 29h8m-6 4h4m-2-21v6m-3-3h6" stroke="#874a1d"/>
+  <defs>
+    <linearGradient id="pulse-colors">
+      <stop stop-color="#5a91d7"/><stop offset=".33" stop-color="#9e7ccb"/>
+      <stop offset=".66" stop-color="#c56f98"/><stop offset="1" stop-color="#cc7455"/>
+    </linearGradient>
+  </defs>
+  <path d="M2 12h2l2-6 2 6h6l2-6 2 6h6l2-6 2 6h4" stroke="#857463" stroke-width="1.5"/>
+  <path d="M2 27h2l2-6 2 6h2l2-6 2 6h2l2-6 2 6h2l2-6 2 6h2l2-6 2 6" stroke="#685e52" stroke-width="1.5"/>
+  <path d="M36 19h8m-3-3 3 3-3 3" stroke="#685e52"/>
+  <path d="M51 25c0-4-4-5-4-10a9 9 0 0 1 18 0c0 5-4 6-4 10z" fill="url(#pulse-colors)" stroke="#663614"/>
+  <path d="M52 29h8m-6 4h4" stroke="#663614"/>
 </svg>

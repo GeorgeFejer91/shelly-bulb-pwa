@@ -114,22 +114,25 @@
       </header>
       <div class="h10-body">
         <div class="h10-mappings" id="h10-mappings" data-fit-row data-fit-peers role="group" aria-label="Polar H10 lamp mappings">
-          <button type="button" class="button button-outline" value="brightness" aria-pressed="false" disabled>
+          <button type="button" class="button button-outline" value="brightness" aria-pressed="false" aria-describedby="h10-score-source" disabled>
             <img src="./h10-brightness.svg" alt="" width="72" height="36"><span>Brightness</span>
           </button>
-          <button type="button" class="button button-outline" value="color" aria-pressed="false" disabled hidden>
+          <button type="button" class="button button-outline" value="color" aria-pressed="false" aria-describedby="h10-score-source" disabled hidden>
             <img src="./h10-color.svg" alt="" width="72" height="36"><span>Color</span>
           </button>
-          <button type="button" class="button button-outline" value="both" aria-pressed="false" aria-label="Brightness and color" disabled hidden>
+          <button type="button" class="button button-outline" value="both" aria-pressed="false" aria-label="Brightness and color" aria-describedby="h10-score-source" disabled hidden>
             <img src="./h10-both.svg" alt="" width="72" height="36"><span>Both</span>
           </button>
-          <button type="button" class="button button-outline" value="faster" aria-pressed="false" disabled hidden>
+          <button type="button" class="button button-outline" value="faster" aria-pressed="false" aria-describedby="h10-faster-source" disabled hidden>
             <img src="./h10-faster.svg" alt="" width="72" height="36"><span>Faster pulse</span>
           </button>
-          <button type="button" class="button button-outline" value="slower" aria-pressed="false" disabled hidden>
+          <button type="button" class="button button-outline" value="slower" aria-pressed="false" aria-describedby="h10-slower-source" disabled hidden>
             <img src="./h10-slower.svg" alt="" width="72" height="36"><span>Slower pulse</span>
           </button>
         </div>
+        <span id="h10-score-source" hidden>Uses the Excitometer score from beat intervals and how much they vary.</span>
+        <span id="h10-faster-source" hidden>Shifts the lamp color toward coral as heart rate rises above your quiet baseline.</span>
+        <span id="h10-slower-source" hidden>Shifts the lamp color toward coral as heart rate falls below your quiet baseline.</span>
         <div class="h10-readings" id="h10-readings" hidden>
           <div class="h10-reading-head" data-fit-row>
             <h3 id="h10-reading-label">Excitometer</h3>

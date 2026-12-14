@@ -111,6 +111,10 @@ never has to replay stale lighting changes.
   mapping. Switching reused the H10 and relay connections and both ready
   calibrations. Checks covered the selected state, delayed acknowledgments,
   keyboard Stop, white-only capability, and SVG loading online and offline.
+  On 2026-12-14, Chrome 158 on Linux checked the revised beat-spacing icons
+  at 320–1920 CSS px and with 200% text. The check covered accessible
+  descriptions, keyboard switching and Stop with synthetic H10 intervals,
+  and offline loading of the five updated SVGs.
 - [ ] Establish a latency baseline on a real H10 and bulb. Record scoring
   warm-up separately. Once scores are flowing, report median and p95 times
   from notification receipt to the first visible light change. Timestamp

@@ -4,7 +4,9 @@
       <stop stop-color="#6590e1"/><stop offset=".5" stop-color="#be7bd5"/><stop offset="1" stop-color="#ffb462"/>
     </linearGradient>
   </defs>
-  <path d="M4 20h5l3-6 4 13 4-17 3 10h5m5 0h9m-3-3 3 3-3 3" stroke="#685e52"/>
+  <path d="M2 16h2l2-8 2 8h5l2-8 2 8h10l2-8 2 8h1" stroke="#685e52"/>
+  <path d="M6 22v6m0-3h23m-14-3v6m14-6v6" stroke="#857463" stroke-width="1.5"/>
+  <path d="M36 19h8m-3-3 3 3-3 3" stroke="#685e52"/>
   <path d="M51 25c0-4-4-5-4-10a9 9 0 0 1 18 0c0 5-4 6-4 10z" fill="url(#colors)" stroke="#663614"/>
   <path d="M52 29h8m-6 4h4" stroke="#663614"/>
   <path d="M45 6l-2-2m24 2 2-2m-13-1V1" stroke="#b56229"/>
