@@ -201,8 +201,11 @@ def serve_stream(handler, manual=False):
                         params = bulb.rpc_settings(patch)
                         dimming = patch.get("brightness", state["brightness"]) < state["brightness"]
                         fade = server.fall_seconds if dimming else server.rise_seconds
-                        # The Multicolor Gen3 rejects explicit fades shorter than half a second.
-                        params["transition_duration"] = max(0.5, fade)
+                        # RGBCCT applies levels directly when its optional fade is omitted.
+                        if fade is None and bulb_ws.component != "RGBCCT":
+                            fade = 0.65 if dimming else 0.5
+                        if fade is not None:
+                            params["transition_duration"] = max(0.5, fade)
                         bulb_ws.call("Set", params)
                     else:
                         bulb.update(target)

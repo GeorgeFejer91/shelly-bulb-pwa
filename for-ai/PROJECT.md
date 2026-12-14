@@ -86,15 +86,15 @@ never has to replay stale lighting changes.
   and Both applied the two settings from the same score. A withheld
   acknowledgment verified that only the latest waiting target was sent.
   The loopback RPC fixture verified one write for the combined target and
-  rejected color on a CCT-only light. Physical color playback remains open.
+  rejected color on a CCT-only light.
 - [x] Replay Pulse color in Chrome 158 on Linux against the demo relay. A quiet
   baseline held the starting color through the first 29 seconds of accepted
   intervals. Faster and slower pulse paths reached the warm endpoint without
   changing power or brightness. The checks covered an isolated beat outlier,
   contact loss during calibration and playback, the five-second stale cutoff,
   manual takeover, keyboard operation, narrow and enlarged text layouts, and
-  offline shell recovery. Physical lamp playback and correlation with the
-  wearer's self-report remain unverified.
+  offline shell recovery. Correlation with the wearer's self-report remains
+  unverified.
 - [x] Verify the Pulse color presets in Chrome 158 on Linux with synthetic
   H10 notifications. One click started the chosen preset, a same-tab restart
   reused the selected strap, and switching directions reused calibration and
@@ -115,6 +115,16 @@ never has to replay stale lighting changes.
   at 320–1920 CSS px and with 200% text. The check covered accessible
   descriptions, keyboard switching and Stop with synthetic H10 intervals,
   and offline loading of the five updated SVGs.
+- [x] Replay all five mappings through visible Chrome 158 on Linux into the
+  Multicolor Bulb Gen3 on 2026-12-14 (firmware 2.2.1, device login off).
+  All 45 changed targets per configuration matched physical bulb status on the
+  wired LAN. Across 28 Excitometer updates per configuration, removing the
+  default 500/650 ms fades on RGBCCT reduced notification-to-target-status
+  latency from 626 ms to 96 ms median and from 763 ms to 132 ms p95. The first
+  device notification arrived at a median of 94 ms with fades and 96 ms with
+  direct updates. Browser dispatch took 0.1 ms median in both cases. This
+  compares device status using synthetic intervals. The test restored the
+  original power, brightness, RGB, mode, and white temperature.
 - [ ] Establish a latency baseline on a real H10 and bulb. Record scoring
   warm-up separately. Once scores are flowing, report median and p95 times
   from notification receipt to the first visible light change. Timestamp
@@ -155,8 +165,7 @@ Bulb Gen3 (firmware 2.2.1, device login off). Direct device reads confirmed
 67% initially, 69% from the live slider, 70% from a synthetic H10 score, and
 67% again after restoration. The device acknowledged the WebSocket write.
 Power, white mode and white temperature were preserved. This firmware rejects
-explicit fades below 500 ms. Optical latency with a real H10 and the other
-mapping-mode checks above remain open.
+explicit fades below 500 ms. Optical latency with a real H10 remains open.
 
 ## Architecture and ownership
 

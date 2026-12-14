@@ -26,6 +26,8 @@ class StreamTest(unittest.TestCase):
         self.origin = f"http://127.0.0.1:{self.server.server_port}"
 
     def test_signed_commands_and_unsolicited_status(self):
+        self.server.rise_seconds = 0.28
+        self.server.fall_seconds = 0.65
         calls = []
 
         def fixture(ws):
@@ -125,10 +127,18 @@ class StreamTest(unittest.TestCase):
                         with connect(self.url, origin=self.origin) as ws:
                             self.assertEqual(json.loads(ws.recv(2))["type"], "state")
                             self.assertEqual(json.loads(ws.recv(2))["type"], "ready")
+                            if component == "CCT":
+                                for level in (62, 42):
+                                    ws.send(json.dumps({"brightness": level}))
+                                    self.assertEqual(json.loads(ws.recv(2)), {"type": "ack", "brightness": level})
                             ws.send('{"color":"#426bff"}')
                             if component == "CCT":
                                 self.assertEqual(json.loads(ws.recv(2))["type"], "error")
-                                self.assertEqual(calls, [("CCT.GetStatus", {"id": 0})])
+                                self.assertEqual(calls, [
+                                    ("CCT.GetStatus", {"id": 0}),
+                                    ("CCT.Set", {"id": 0, "brightness": 62, "transition_duration": 0.5}),
+                                    ("CCT.Set", {"id": 0, "brightness": 42, "transition_duration": 0.65}),
+                                ])
                                 continue
                             self.assertEqual(json.loads(ws.recv(2)), {
                                 "type": "ack", "color": "#426bff", "mode": "color",
@@ -139,9 +149,8 @@ class StreamTest(unittest.TestCase):
                             })
                     self.assertEqual(calls, [
                         ("RGBCCT.GetStatus", {"id": 0}),
-                        ("RGBCCT.Set", {"id": 0, "mode": "rgb", "rgb": [66, 107, 255], "transition_duration": 0.5}),
-                        ("RGBCCT.Set", {"id": 0, "mode": "rgb", "rgb": [255, 154, 50], "brightness": 42,
-                                       "transition_duration": 0.65}),
+                        ("RGBCCT.Set", {"id": 0, "mode": "rgb", "rgb": [66, 107, 255]}),
+                        ("RGBCCT.Set", {"id": 0, "mode": "rgb", "rgb": [255, 154, 50], "brightness": 42}),
                     ])
 
     def test_extra_data_is_rejected(self):

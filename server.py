@@ -57,7 +57,7 @@ PAGES_PATHS = PAGES_WRITE_PATHS | {"/api/brightness", "/api/sliders"}
 
 
 class Server(ThreadingHTTPServer):
-    def __init__(self, bind, port, bulb, origin, pages_origin=None, rise_ms=280, fall_ms=650, *, lan_relay=None):
+    def __init__(self, bind, port, bulb, origin, pages_origin=None, rise_ms=None, fall_ms=None, *, lan_relay=None):
         self.bulb = bulb
         self.lock = threading.Lock()
         self.player = SinePlayer(self.lock)
@@ -71,8 +71,8 @@ class Server(ThreadingHTTPServer):
             self.has_stream = version("websockets").split(".")[0] == "15"
         except PackageNotFoundError:
             self.has_stream = False
-        self.rise_seconds = rise_ms / 1000
-        self.fall_seconds = fall_ms / 1000
+        self.rise_seconds = None if rise_ms is None else rise_ms / 1000
+        self.fall_seconds = None if fall_ms is None else fall_ms / 1000
         super().__init__((bind, port), Handler)
         port = self.server_port
         self.origins = {f"http://{host}:{port}" for host in ("127.0.0.1", "localhost")}
@@ -308,8 +308,8 @@ def main():
     parser.add_argument("--origin", help="browser-facing HTTPS origin for phone access")
     parser.add_argument("--pages-origin", help="allow bulb control from this exact GitHub Pages HTTPS origin")
     parser.add_argument("--lan-relay", type=ipaddress.IPv4Address, help="allow the Pages app on Wi-Fi via this computer’s local IPv4 address")
-    parser.add_argument("--rise-ms", type=int, default=280, help="H10 upward fade in milliseconds")
-    parser.add_argument("--fall-ms", type=int, default=650, help="H10 downward fade in milliseconds")
+    parser.add_argument("--rise-ms", type=int, help="H10 fade in milliseconds for color and rising brightness")
+    parser.add_argument("--fall-ms", type=int, help="H10 fade in milliseconds for falling brightness")
     parser.add_argument("--cert", type=Path, help="PEM certificate for built-in HTTPS")
     parser.add_argument("--key", type=Path, help="PEM private key for built-in HTTPS")
     args = parser.parse_args()
@@ -319,7 +319,7 @@ def main():
                 or pages.netloc != pages.hostname or pages.path not in ("", "/") or pages.query or pages.fragment):
             parser.error("--pages-origin requires an exact HTTPS github.io origin without a project path")
         args.pages_origin = f"https://{pages.hostname}"
-    if not all(0 <= ms <= 5000 for ms in (args.rise_ms, args.fall_ms)):
+    if not all(ms is None or 0 <= ms <= 5000 for ms in (args.rise_ms, args.fall_ms)):
         parser.error("Fade durations must be between 0 and 5000 milliseconds.")
     if args.origin:
         parsed = urlsplit(args.origin)
